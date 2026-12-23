@@ -10,6 +10,7 @@ const campoEmail = document.getElementById("email");
 const campoSenha = document.getElementById("senha");
 const botaoEnviar = document.getElementById("botao-enviar");
 const mensagem = document.getElementById("mensagem");
+const botaoGoogle = document.getElementById("botao-google");
 
 // Guarda em qual aba a pessoa está: "entrar" ou "criar"
 let modo = "entrar";
@@ -83,7 +84,7 @@ form.addEventListener("submit", async (evento) => {
       password: senha,
       options: {
         // Para onde o link do e-mail de confirmação vai levar
-       emailRedirectTo: new URL("painel.html", window.location.href).href,
+        emailRedirectTo: new URL("painel.html", window.location.href).href,
       },
     });
 
@@ -101,4 +102,26 @@ form.addEventListener("submit", async (evento) => {
   // Destrava o botão
   botaoEnviar.disabled = false;
   botaoEnviar.textContent = modo === "entrar" ? "Entrar" : "Criar conta";
+});
+
+// --- 7) Entrar com Google ---
+// O Supabase abre a tela do Google. A pessoa escolhe a conta,
+// o Google devolve pro Supabase, e o Supabase manda pro painel já logada.
+botaoGoogle.addEventListener("click", async () => {
+  botaoGoogle.disabled = true;
+
+  const { error } = await supabaseClient.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      // Para onde voltar depois do login (o painel, na mesma pasta)
+      redirectTo: new URL("painel.html", window.location.href).href,
+    },
+  });
+
+  // Se der certo, o navegador já saiu desta página.
+  // Só chegamos aqui se der erro antes de sair.
+  if (error) {
+    mostrarMensagem("Não foi possível entrar com o Google: " + error.message, "erro");
+    botaoGoogle.disabled = false;
+  }
 });
