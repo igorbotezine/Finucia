@@ -161,10 +161,20 @@
       <div class="grade-adicionar">
         <!-- Formulário do lançamento -->
         <form id="form-lancamento" class="cartao-form">
-          <label for="campo-valor">Valor</label>
+          <label for="campo-valor" id="rotulo-valor">Valor</label>
           <div class="campo-dinheiro">
             <span aria-hidden="true">R$</span>
             <input type="text" id="campo-valor" inputmode="decimal" placeholder="0,00" autocomplete="off" required>
+          </div>
+
+          <!-- Compra parcelada: só aparece no gasto -->
+          <div id="bloco-parcelas" class="bloco-parcelas">
+            <label class="marcar"><input type="checkbox" id="campo-parcelado"> Compra parcelada</label>
+            <div id="campos-parcelas" class="campos-parcelas" hidden>
+              <label for="campo-parcelas">Em quantas vezes?</label>
+              <input type="number" id="campo-parcelas" min="2" max="48" value="2">
+              <p id="previa-parcelas" class="dica"></p>
+            </div>
           </div>
 
           <fieldset class="categorias">
@@ -186,6 +196,7 @@
         <!-- Últimos registros da pessoa -->
         <div class="cartao-form">
           <h2 class="titulo-bloco">Seus últimos registros</h2>
+          <p class="dica dica-lista">Clique num registro pra corrigir ou apagar.</p>
           <ul id="lista-ultimos" class="lista-ultimos"></ul>
           <p id="vazio-ultimos" class="vazio">Nada por aqui ainda. Que tal registrar o primeiro?</p>
         </div>
@@ -295,6 +306,45 @@
       <div class="janela-acoes">
         <button type="button" id="botao-cancelar-perfil" class="botao secundario">Cancelar</button>
         <button type="submit" id="botao-salvar-perfil" class="botao">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== JANELA DE EDITAR UM LANÇAMENTO ===== -->
+  <dialog id="janela-editar" class="janela">
+    <form id="form-editar">
+      <h2>Corrigir lançamento</h2>
+      <p id="nota-editar" class="nota"></p>
+
+      <label for="editar-tipo">Tipo</label>
+      <select id="editar-tipo">
+        <option value="gasto">Gasto</option>
+        <option value="entrada">Entrada</option>
+      </select>
+
+      <label for="editar-valor">Valor</label>
+      <div class="campo-dinheiro">
+        <span aria-hidden="true">R$</span>
+        <input type="text" id="editar-valor" inputmode="decimal" autocomplete="off" required>
+      </div>
+
+      <label for="editar-categoria">Categoria</label>
+      <select id="editar-categoria"></select>
+
+      <label for="editar-descricao">Descrição <span class="opcional">(opcional)</span></label>
+      <input type="text" id="editar-descricao" maxlength="120">
+
+      <label for="editar-data">Data</label>
+      <input type="date" id="editar-data" required>
+
+      <p id="mensagem-editar" class="mensagem" role="status"></p>
+
+      <div class="janela-acoes acoes-editar">
+        <button type="button" id="botao-apagar-lancamento" class="botao perigo">Apagar</button>
+        <button type="button" id="botao-apagar-grupo" class="botao perigo" hidden>Apagar todas as parcelas</button>
+        <span class="espaco"></span>
+        <button type="button" id="botao-cancelar-editar" class="botao secundario">Cancelar</button>
+        <button type="submit" id="botao-salvar-editar" class="botao">Salvar</button>
       </div>
     </form>
   </dialog>

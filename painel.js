@@ -278,6 +278,7 @@ function trocarTipo(tipo) {
   botaoSalvarLancamento.textContent = tipo === "gasto" ? "Salvar gasto" : "Salvar entrada";
   formLancamento.dataset.tipo = tipo; // muda a cor do formulário no CSS
   desenharCategorias();
+  atualizarParcelas(); // parcelado só existe no gasto
 }
 
 botoesTipo.forEach((botao) => {
@@ -299,6 +300,68 @@ function lerValor(texto) {
 }
 
 // Salvar o lançamento no Supabase
+// ---- Compra parcelada ----
+const blocoParcelas = document.getElementById("bloco-parcelas");
+const campoParcelado = document.getElementById("campo-parcelado");
+const camposParcelas = document.getElementById("campos-parcelas");
+const campoParcelas = document.getElementById("campo-parcelas");
+const previaParcelas = document.getElementById("previa-parcelas");
+const rotuloValor = document.getElementById("rotulo-valor");
+
+// Quantas vezes a pessoa escolheu (0 = não é parcelado)
+function numeroParcelas() {
+  if (tipoAtual !== "gasto" || !campoParcelado.checked) return 0;
+  const n = Number(campoParcelas.value);
+  return Number.isInteger(n) && n >= 2 && n <= 48 ? n : -1; // -1 = número inválido
+}
+
+// Divide o total em parcelas, sem perder centavo: R$ 100 em 3x = 33,34 + 33,33 + 33,33
+function dividirEmParcelas(total, n) {
+  const centavos = Math.round(total * 100);
+  const base = Math.floor(centavos / n);
+  const sobra = centavos - base * n;
+  return Array.from({ length: n }, (_, i) => (base + (i < sobra ? 1 : 0)) / 100);
+}
+
+// Soma meses numa data: 31/01 + 1 mês = 28/02 (o último dia, se não existir)
+function somarMeses(dataISO, meses) {
+  const [ano, mes, dia] = dataISO.split("-").map(Number);
+  const total = mes - 1 + meses;
+  const novoAno = ano + Math.floor(total / 12);
+  const novoMes = (total % 12) + 1;
+  const ultimo = new Date(novoAno, novoMes, 0).getDate();
+  const doisDigitos = (x) => String(x).padStart(2, "0");
+  return novoAno + "-" + doisDigitos(novoMes) + "-" + doisDigitos(Math.min(dia, ultimo));
+}
+
+// Um código único pra juntar as parcelas da mesma compra
+function novoId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+}
+
+function atualizarParcelas() {
+  blocoParcelas.hidden = tipoAtual !== "gasto";
+  camposParcelas.hidden = !campoParcelado.checked;
+  rotuloValor.textContent = numeroParcelas() ? "Valor total da compra" : "Valor";
+  const n = numeroParcelas();
+  const total = lerValor(campoValor.value);
+  if (n > 0 && total > 0 && Math.round(total * 100) >= n) {
+    const partes = dividirEmParcelas(total, n);
+    previaParcelas.textContent = n + "x de " + formatoReal.format(partes[n - 1])
+      + (partes[0] !== partes[n - 1] ? " (a 1ª fica " + formatoReal.format(partes[0]) + ")" : "")
+      + ". Uma por mês, a partir da data escolhida.";
+  } else {
+    previaParcelas.textContent = n === -1 ? "Escolha de 2 a 48 vezes." : "";
+  }
+}
+campoParcelado.addEventListener("change", atualizarParcelas);
+campoParcelas.addEventListener("input", atualizarParcelas);
+campoValor.addEventListener("input", atualizarParcelas);
+
 formLancamento.addEventListener("submit", async (evento) => {
   evento.preventDefault();
 
@@ -310,20 +373,48 @@ formLancamento.addEventListener("submit", async (evento) => {
     return;
   }
 
+  const n = numeroParcelas();
+  if (n === -1 || (n > 0 && Math.round(valor * 100) < n)) {
+    mensagemLancamento.textContent = "Escolha de 2 a 48 vezes, com pelo menos 1 centavo por parcela.";
+    mensagemLancamento.className = "mensagem erro";
+    campoParcelas.focus();
+    return;
+  }
+
   const categoria = formLancamento.querySelector('input[name="categoria"]:checked').value;
+  const descricao = campoDescricao.value.trim();
+
+  // Monta as linhas que vão pro banco: uma só, ou uma por parcela
+  let linhas;
+  if (n > 0) {
+    const grupo = novoId();
+    const nome = (descricao || categoria).slice(0, 110);
+    linhas = dividirEmParcelas(valor, n).map((parte, i) => ({
+      tipo: "gasto",
+      valor: parte,
+      categoria: categoria,
+      descricao: nome + " (" + (i + 1) + "/" + n + ")",
+      data: somarMeses(campoData.value, i), // cada parcela no mês dela
+      grupo_parcela: grupo,
+      parcela: i + 1,
+      total_parcelas: n,
+    }));
+  } else {
+    linhas = [{
+      tipo: tipoAtual,
+      valor: valor,
+      categoria: categoria,
+      descricao: descricao || null,
+      data: campoData.value,
+    }];
+  }
 
   botaoSalvarLancamento.disabled = true;
   botaoSalvarLancamento.textContent = "Salvando...";
 
-  // insert = "coloca uma linha nova na tabela"
+  // insert = "coloca linhas novas na tabela" (aceita uma ou várias de uma vez)
   // O user_id não vai aqui: o banco preenche sozinho com o id de quem está logado
-  const { error } = await supabaseClient.from("lancamentos").insert({
-    tipo: tipoAtual,
-    valor: valor,
-    categoria: categoria,
-    descricao: campoDescricao.value.trim() || null,
-    data: campoData.value,
-  });
+  const { error } = await supabaseClient.from("lancamentos").insert(linhas);
 
   botaoSalvarLancamento.disabled = false;
   botaoSalvarLancamento.textContent = tipoAtual === "gasto" ? "Salvar gasto" : "Salvar entrada";
@@ -334,12 +425,17 @@ formLancamento.addEventListener("submit", async (evento) => {
     return;
   }
 
-  mensagemLancamento.textContent = (tipoAtual === "gasto" ? "Gasto" : "Entrada") + " de " + formatoReal.format(valor) + " salvo!";
+  mensagemLancamento.textContent = n > 0
+    ? "Compra de " + formatoReal.format(valor) + " em " + n + "x salva! Cada parcela entra no saldo no dia dela."
+    : (tipoAtual === "gasto" ? "Gasto" : "Entrada") + " de " + formatoReal.format(valor) + " salvo!";
   mensagemLancamento.className = "mensagem sucesso";
 
-  // Limpa o valor e a descrição pra o próximo registro
+  // Limpa pra o próximo registro
   campoValor.value = "";
   campoDescricao.value = "";
+  campoParcelado.checked = false;
+  campoParcelas.value = 2;
+  atualizarParcelas();
   campoValor.focus();
   carregarUltimos();
   carregarFinancas(); // o saldo muda na hora
@@ -350,7 +446,8 @@ async function carregarUltimos() {
   // O RLS garante que só voltam as linhas de quem está logado
   const { data, error } = await supabaseClient
     .from("lancamentos")
-    .select("tipo, valor, categoria, descricao, data, origem")
+    .select("id, tipo, valor, categoria, descricao, data, origem, grupo_parcela, parcela, total_parcelas")
+    .lte("data", hojeISO()) // parcelas do futuro só aparecem quando chegar o dia delas
     .order("data", { ascending: false })
     .order("criado_em", { ascending: false })
     .limit(6);
@@ -374,7 +471,8 @@ async function carregarUltimos() {
     const detalhe = document.createElement("span");
     const [ano, mes, dia] = item.data.split("-");
     detalhe.textContent = item.categoria + " · " + dia + "/" + mes + "/" + ano
-      + (item.origem === "extrato" ? " · do extrato" : item.origem === "fixo" ? " · conta fixa" : "");
+      + (item.origem === "extrato" ? " · do extrato" : item.origem === "fixo" ? " · conta fixa" : "")
+      + (item.grupo_parcela ? " · parcelado" : "");
     textos.append(titulo, detalhe);
 
     const valor = document.createElement("span");
@@ -382,9 +480,129 @@ async function carregarUltimos() {
     valor.textContent = (item.tipo === "gasto" ? "− " : "+ ") + formatoReal.format(item.valor);
 
     li.append(textos, valor);
+    // Clicou (ou apertou Enter) no registro: abre a janela de corrigir
+    li.tabIndex = 0;
+    li.setAttribute("role", "button");
+    li.classList.add("clicavel");
+    li.addEventListener("click", () => abrirEditar(item));
+    li.addEventListener("keydown", (e) => { if (e.key === "Enter") abrirEditar(item); });
     listaUltimos.appendChild(li);
   });
 }
+
+// ---- Corrigir ou apagar um lançamento ----
+const janelaEditar = document.getElementById("janela-editar");
+const formEditar = document.getElementById("form-editar");
+const notaEditar = document.getElementById("nota-editar");
+const editarTipo = document.getElementById("editar-tipo");
+const editarValor = document.getElementById("editar-valor");
+const editarCategoria = document.getElementById("editar-categoria");
+const editarDescricao = document.getElementById("editar-descricao");
+const editarData = document.getElementById("editar-data");
+const mensagemEditar = document.getElementById("mensagem-editar");
+const botaoApagarLancamento = document.getElementById("botao-apagar-lancamento");
+const botaoApagarGrupo = document.getElementById("botao-apagar-grupo");
+const botaoSalvarEditar = document.getElementById("botao-salvar-editar");
+let editando = null; // o lançamento aberto na janela
+
+// Preenche o select de categoria conforme o tipo (e marca a escolhida)
+function opcoesCategoria(tipo, escolhida) {
+  editarCategoria.textContent = "";
+  const lista = [...CATEGORIAS[tipo]];
+  if (escolhida && !lista.includes(escolhida)) lista.unshift(escolhida); // categoria antiga continua
+  lista.forEach((nome) => {
+    const opcao = document.createElement("option");
+    opcao.value = nome;
+    opcao.textContent = nome;
+    editarCategoria.appendChild(opcao);
+  });
+  editarCategoria.value = escolhida && lista.includes(escolhida) ? escolhida : lista[0];
+}
+
+function abrirEditar(item) {
+  editando = item;
+  editarTipo.value = item.tipo;
+  opcoesCategoria(item.tipo, item.categoria);
+  editarValor.value = Number(item.valor).toFixed(2).replace(".", ",");
+  editarDescricao.value = item.descricao || "";
+  editarData.value = item.data;
+  mensagemEditar.textContent = "";
+  mensagemEditar.className = "mensagem";
+
+  const parcelado = Boolean(item.grupo_parcela);
+  notaEditar.textContent = parcelado
+    ? "Parcela " + item.parcela + " de " + item.total_parcelas + ". As mudanças valem só pra esta parcela."
+    : item.origem === "extrato" ? "Esse veio do extrato do banco."
+    : item.origem === "fixo" ? "Esse é o pagamento de uma conta fixa."
+    : "Corrija o que precisar.";
+  botaoApagarGrupo.hidden = !parcelado;
+  janelaEditar.showModal();
+  editarValor.focus();
+}
+
+editarTipo.addEventListener("change", () => opcoesCategoria(editarTipo.value, null));
+document.getElementById("botao-cancelar-editar").addEventListener("click", () => janelaEditar.close());
+
+// Depois de mudar algo: recarrega a lista, o saldo e o Início
+function depoisDeMudar() {
+  janelaEditar.close();
+  carregarUltimos();
+  carregarFinancas();
+}
+
+formEditar.addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const valor = lerValor(editarValor.value);
+  if (!(valor > 0) || valor >= 10000000) {
+    mensagemEditar.textContent = "Digite um valor válido, tipo 20 ou 20,50.";
+    mensagemEditar.className = "mensagem erro";
+    return editarValor.focus();
+  }
+
+  botaoSalvarEditar.disabled = true;
+  // update = "muda uma linha que já existe". O .eq("id", ...) diz QUAL linha.
+  const { error } = await supabaseClient
+    .from("lancamentos")
+    .update({
+      tipo: editarTipo.value,
+      valor: valor,
+      categoria: editarCategoria.value,
+      descricao: editarDescricao.value.trim() || null,
+      data: editarData.value,
+    })
+    .eq("id", editando.id);
+  botaoSalvarEditar.disabled = false;
+
+  if (error) {
+    mensagemEditar.textContent = "Não deu pra salvar: " + error.message;
+    mensagemEditar.className = "mensagem erro";
+    return;
+  }
+  depoisDeMudar();
+});
+
+// Apagar: pergunta antes, porque não tem volta
+botaoApagarLancamento.addEventListener("click", async () => {
+  if (!confirm("Apagar este lançamento? Não dá pra desfazer.")) return;
+  const { error } = await supabaseClient.from("lancamentos").delete().eq("id", editando.id);
+  if (error) {
+    mensagemEditar.textContent = "Não deu pra apagar: " + error.message;
+    mensagemEditar.className = "mensagem erro";
+    return;
+  }
+  depoisDeMudar();
+});
+
+botaoApagarGrupo.addEventListener("click", async () => {
+  if (!confirm("Apagar as " + editando.total_parcelas + " parcelas desta compra? Não dá pra desfazer.")) return;
+  const { error } = await supabaseClient.from("lancamentos").delete().eq("grupo_parcela", editando.grupo_parcela);
+  if (error) {
+    mensagemEditar.textContent = "Não deu pra apagar: " + error.message;
+    mensagemEditar.className = "mensagem erro";
+    return;
+  }
+  depoisDeMudar();
+});
 
 // Começo: data de hoje, categorias do gasto e a lista
 campoData.value = hojeISO();
@@ -683,7 +901,12 @@ function desenharFixosDoMes(m, fixosPagos) {
       const selo = document.createElement("span");
       selo.className = "selo-pago";
       selo.textContent = "Pago ✓";
-      direita.appendChild(selo);
+      const desfazer = document.createElement("button");
+      desfazer.type = "button";
+      desfazer.className = "botao-desfazer";
+      desfazer.textContent = "Desfazer";
+      desfazer.addEventListener("click", () => desfazerPagamento(fixo, desfazer));
+      direita.append(selo, desfazer);
     } else {
       const botao = document.createElement("button");
       botao.type = "button";
@@ -724,6 +947,26 @@ async function pagarFixo(fixo, botao) {
     return;
   }
   mensagem.textContent = "";
+  carregarUltimos();
+  carregarFinancas();
+}
+
+// "Desfazer": marcou como pago sem querer? Apaga o gasto e a conta volta pra "a pagar"
+async function desfazerPagamento(fixo, botao) {
+  if (!confirm('Desmarcar "' + fixo.nome + '" como pago? O gasto lançado é apagado e o saldo volta.')) return;
+  botao.disabled = true;
+  const m = mesAtual();
+  const { error } = await supabaseClient
+    .from("lancamentos")
+    .delete()
+    .eq("id_externo", "fixo-" + fixo.id + "-" + m.anoMes); // o mesmo código que o "Paguei" criou
+  if (error) {
+    const mensagem = document.getElementById("mensagem-fixos-mes");
+    mensagem.textContent = "Não deu pra desfazer: " + error.message;
+    mensagem.className = "mensagem erro";
+    botao.disabled = false;
+    return;
+  }
   carregarUltimos();
   carregarFinancas();
 }
