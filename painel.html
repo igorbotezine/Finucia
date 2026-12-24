@@ -124,15 +124,27 @@
       <!-- Parcelas que ainda vão vencer (a pagar) e chegar (a receber) -->
       <div class="grade-resumo">
         <div class="cartao-resumo parcelas pagar">
-          <span>Parcelas a pagar</span>
+          <span id="rotulo-a-pagar">Parcelas a pagar</span>
           <strong id="total-a-pagar">R$ 0,00</strong>
           <small id="detalhe-a-pagar">Nenhuma parcela pela frente</small>
+          <button type="button" id="ver-pagar" class="ver-todas" hidden>Ver todas</button>
         </div>
         <div class="cartao-resumo parcelas receber">
-          <span>Parcelas a receber</span>
+          <span id="rotulo-a-receber">Parcelas a receber</span>
           <strong id="total-a-receber">R$ 0,00</strong>
           <small id="detalhe-a-receber">Nenhuma parcela pela frente</small>
+          <button type="button" id="ver-receber" class="ver-todas" hidden>Ver todas</button>
         </div>
+      </div>
+
+      <!-- Versão mini do gráfico: as 3 categorias que mais pesaram -->
+      <div class="cartao-form mini-grafico">
+        <div class="topo-lista">
+          <h2 class="titulo-bloco" id="titulo-mini">Onde mais pesou</h2>
+          <button type="button" id="ir-extrato" class="ver-todas">Ver no Extrato</button>
+        </div>
+        <ul id="lista-mini" class="barras-extrato sempre"></ul>
+        <p id="vazio-mini" class="vazio" hidden>Nenhum gasto neste mês ainda.</p>
       </div>
 
       <div class="grade-adicionar">
@@ -285,8 +297,71 @@
     <section class="tela" data-tela="extrato" hidden>
       <p class="sobretitulo">Análise</p>
       <h1>Extrato</h1>
-      <p class="nota">Aqui vão ficar todos os seus gastos e entradas, o gráfico por categoria e o filtro por dia ou por mês.</p>
-      <div class="em-breve">Em breve</div>
+
+      <!-- Filtro do período: um mês inteiro ou um dia só -->
+      <div class="filtros-extrato">
+        <div class="seletor-forma seletor-periodo" role="group" aria-label="Ver por mês ou por dia">
+          <button type="button" class="periodo ativo" data-periodo="mes" aria-pressed="true">Mês</button>
+          <button type="button" class="periodo" data-periodo="dia" aria-pressed="false">Dia</button>
+        </div>
+        <div id="navegar-mes" class="navegar-mes">
+          <button type="button" id="mes-anterior" class="seta" aria-label="Mês anterior">‹</button>
+          <strong id="nome-periodo">dezembro de 2026</strong>
+          <button type="button" id="mes-seguinte" class="seta" aria-label="Mês seguinte">›</button>
+        </div>
+        <input type="date" id="filtro-dia" class="filtro-dia" aria-label="Escolha o dia" hidden>
+      </div>
+
+      <!-- Resumo do período -->
+      <div class="grade-resumo tres">
+        <div class="cartao-resumo entrada"><span>Entrou</span><strong id="extrato-entrou">R$ 0,00</strong></div>
+        <div class="cartao-resumo gasto"><span>Saiu</span><strong id="extrato-saiu">R$ 0,00</strong></div>
+        <div class="cartao-resumo resultado"><span>Resultado</span><strong id="extrato-resultado">R$ 0,00</strong><small id="saldo-fim-mes"></small></div>
+      </div>
+
+      <!-- Linha do saldo nos últimos 6 meses -->
+      <div id="bloco-saldo-meses" class="cartao-form bloco-grafico" hidden>
+        <div class="topo-lista">
+          <h2 class="titulo-bloco">Seu saldo mês a mês</h2>
+          <span id="tendencia-saldo" class="tendencia"></span>
+        </div>
+        <svg id="grafico-saldo" class="grafico-saldo" viewBox="0 0 640 230" role="img" aria-label="Saldo no fim de cada mês"></svg>
+        <p class="dica">Saldo no fim de cada mês. Clique num ponto pra ver aquele mês.</p>
+      </div>
+
+      <!-- Gráfico: pra onde foi o dinheiro -->
+      <div class="cartao-form bloco-grafico">
+        <h2 class="titulo-bloco">Pra onde foi o dinheiro</h2>
+        <div id="grafico-extrato" class="grafico-extrato">
+          <!-- Computador: rosca + lista do lado -->
+          <div class="grafico-rosca">
+            <svg id="rosca" viewBox="0 0 220 220" role="img" aria-label="Gráfico de gastos por categoria"></svg>
+            <ul id="legenda-rosca" class="legenda-rosca"></ul>
+          </div>
+          <!-- Celular: barras deitadas -->
+          <ul id="barras-extrato" class="barras-extrato"></ul>
+        </div>
+        <p id="vazio-grafico" class="vazio" hidden>Nenhum gasto nesse período.</p>
+        <div id="fala-extrato" class="fala-finu" hidden></div>
+      </div>
+
+      <!-- Lista de tudo que entrou e saiu -->
+      <div class="cartao-form">
+        <div class="topo-lista">
+          <h2 class="titulo-bloco">Lançamentos</h2>
+          <div class="seletor-forma seletor-tipo-lista" role="group" aria-label="Filtrar por tipo">
+            <button type="button" class="filtro-tipo ativo" data-filtro="todos">Tudo</button>
+            <button type="button" class="filtro-tipo" data-filtro="gasto">Gastos</button>
+            <button type="button" class="filtro-tipo" data-filtro="entrada">Entradas</button>
+          </div>
+        </div>
+        <p id="filtro-categoria" class="filtro-categoria" hidden>
+          Mostrando: <strong id="nome-filtro-categoria"></strong>
+          <button type="button" id="limpar-categoria" class="limpar">× limpar</button>
+        </p>
+        <div id="lista-extrato" class="lista-extrato"></div>
+        <p id="vazio-extrato" class="vazio" hidden>Nada por aqui nesse período.</p>
+      </div>
     </section>
 
     <section class="tela" data-tela="ia" hidden>
@@ -326,6 +401,39 @@
         <button type="submit" id="botao-salvar-perfil" class="botao">Salvar</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- ===== JANELA DE CONFIRMAÇÃO (no lugar do pop-up cinza do navegador) ===== -->
+  <dialog id="janela-confirmar" class="janela janela-confirmar">
+    <div class="finu-fala">
+      <svg class="raposa" viewBox="0 0 100 100" aria-hidden="true">
+        <polygon points="14,8 40,30 50,30 50,94 10,50" fill="#5B3DF5" stroke="#5B3DF5" stroke-linejoin="round" stroke-width="3"/>
+        <polygon points="50,30 60,30 86,8 90,50 50,94" fill="#9B86FF" stroke="#9B86FF" stroke-linejoin="round" stroke-width="3"/>
+        <polygon points="19,16 33,29 22,31" fill="#C9BDFF"/>
+        <polygon points="81,16 67,29 78,31" fill="#C9BDFF"/>
+        <circle cx="30" cy="63" r="3.4" fill="#1E1B3A"/>
+        <circle cx="70" cy="63" r="3.4" fill="#1E1B3A"/>
+        <polygon points="44,83 56,83 50,90" fill="#1E1B3A" stroke="#1E1B3A" stroke-linejoin="round" stroke-width="3"/>
+      </svg>
+      <div>
+        <h2 id="titulo-confirmar">Tem certeza?</h2>
+        <p id="texto-confirmar" class="nota"></p>
+      </div>
+    </div>
+    <div class="janela-acoes">
+      <button type="button" id="botao-nao-confirmar" class="botao secundario">Cancelar</button>
+      <button type="button" id="botao-sim-confirmar" class="botao vermelho">Apagar</button>
+    </div>
+  </dialog>
+
+  <!-- ===== JANELA "VER TODAS" AS PARCELAS ===== -->
+  <dialog id="janela-parcelas" class="janela janela-larga">
+    <h2 id="titulo-parcelas">Parcelas a pagar</h2>
+    <p class="nota">Cada linha é um lançamento parcelado. Clique pra corrigir ou apagar.</p>
+    <ul id="lista-parcelas-janela" class="lista-ultimos"></ul>
+    <div class="janela-acoes">
+      <button type="button" id="botao-fechar-parcelas" class="botao secundario">Fechar</button>
+    </div>
   </dialog>
 
   <!-- ===== JANELA DE EDITAR UM LANÇAMENTO ===== -->

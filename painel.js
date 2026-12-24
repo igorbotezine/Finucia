@@ -63,6 +63,27 @@ function mostrarPerfil() {
   desenharAvatar(avatar, perfil.foto, perfil.nome || usuario.email);
 }
 
+// --- 1b) Janela de confirmação com a cara da Finúcia ---
+// Substitui o confirm() cinza do navegador. Devolve true (confirmou) ou false.
+// Uso: if (await confirmar("Título", "Explicação", "Apagar")) { ... }
+const janelaConfirmar = document.getElementById("janela-confirmar");
+function confirmar(titulo, texto, textoBotao) {
+  document.getElementById("titulo-confirmar").textContent = titulo;
+  document.getElementById("texto-confirmar").textContent = texto;
+  const botaoSim = document.getElementById("botao-sim-confirmar");
+  botaoSim.textContent = textoBotao;
+  janelaConfirmar.returnValue = "";
+  janelaConfirmar.showModal();
+  document.getElementById("botao-nao-confirmar").focus(); // o foco começa no "Cancelar", por segurança
+
+  // Promise = "uma resposta que vem depois". Ela só termina quando a pessoa clicar.
+  return new Promise((resolver) => {
+    janelaConfirmar.addEventListener("close", () => resolver(janelaConfirmar.returnValue === "sim"), { once: true });
+  });
+}
+document.getElementById("botao-sim-confirmar").addEventListener("click", () => janelaConfirmar.close("sim"));
+document.getElementById("botao-nao-confirmar").addEventListener("click", () => janelaConfirmar.close("nao"));
+
 // --- 2) Confere se tem alguém logado ---
 async function protegerPagina() {
   const { data } = await supabaseClient.auth.getSession();
@@ -562,6 +583,7 @@ function depoisDeMudar() {
   janelaEditar.close();
   carregarUltimos();
   carregarFinancas();
+  carregarExtrato(); // se a pessoa estava no Extrato, ele atualiza também
 }
 
 formEditar.addEventListener("submit", async (evento) => {
@@ -597,7 +619,7 @@ formEditar.addEventListener("submit", async (evento) => {
 
 // Apagar: pergunta antes, porque não tem volta
 botaoApagarLancamento.addEventListener("click", async () => {
-  if (!confirm("Apagar este lançamento? Não dá pra desfazer.")) return;
+  if (!(await confirmar("Apagar este lançamento?", "Ele some do extrato e o saldo é refeito. Não dá pra desfazer.", "Apagar"))) return;
   const { error } = await supabaseClient.from("lancamentos").delete().eq("id", editando.id);
   if (error) {
     mensagemEditar.textContent = "Não deu pra apagar: " + error.message;
@@ -608,7 +630,7 @@ botaoApagarLancamento.addEventListener("click", async () => {
 });
 
 botaoApagarGrupo.addEventListener("click", async () => {
-  if (!confirm("Apagar as " + editando.total_parcelas + " parcelas deste lançamento? Não dá pra desfazer.")) return;
+  if (!(await confirmar("Apagar as " + editando.total_parcelas + " parcelas?", "Todas as parcelas deste lançamento somem, as já pagas e as que ainda vão vencer. Não dá pra desfazer.", "Apagar todas"))) return;
   const { error } = await supabaseClient.from("lancamentos").delete().eq("grupo_parcela", editando.grupo_parcela);
   if (error) {
     mensagemEditar.textContent = "Não deu pra apagar: " + error.message;
@@ -803,56 +825,131 @@ async function atualizarInicio() {
   // Tudo o que foi lançado neste mês
   const { data: doMes } = await supabaseClient
     .from("lancamentos")
-    .select("tipo, valor, id_externo, origem")
+    .select("tipo, valor, id_externo, origem, grupo_parcela")
     .gte("data", m.inicio)  // gte = maior ou igual
     .lt("data", m.fim);     // lt = menor que
 
   let entrou = 0;
   let saiu = 0;
   const fixosPagos = new Set();
+  const parcelasMes = { pagar: 0, receber: 0 }; // parcelas que caem neste mês
   (doMes || []).forEach((l) => {
     if (l.tipo === "entrada") entrou += Number(l.valor);
     else saiu += Number(l.valor);
     if (l.origem === "fixo" && l.id_externo) fixosPagos.add(l.id_externo);
+    if (l.grupo_parcela) parcelasMes[l.tipo === "gasto" ? "pagar" : "receber"] += Number(l.valor);
   });
   document.getElementById("total-entrou").textContent = formatoReal.format(entrou);
   document.getElementById("total-saiu").textContent = formatoReal.format(saiu);
 
-  desenharContaMes(m);
+  desenharContaMes(m, parcelasMes);
   desenharFixosDoMes(m, fixosPagos);
-  await desenharParcelasFuturas();
+  await desenharParcelasFuturas(m, parcelasMes);
+  desenharMiniGrafico(m);
 }
 
 // Cartões "Parcelas a pagar" e "Parcelas a receber": o que ainda vem pela frente
-async function desenharParcelasFuturas() {
+let parcelasFuturas = []; // guardadas pra janela "Ver todas"
+
+async function desenharParcelasFuturas(m, parcelasMes) {
   const { data: futuras } = await supabaseClient
     .from("lancamentos")
-    .select("tipo, valor, data, grupo_parcela")
+    .select("id, tipo, valor, categoria, descricao, data, origem, grupo_parcela, parcela, total_parcelas")
     .not("grupo_parcela", "is", null) // só o que é parcelado
     .gt("data", hojeISO())            // gt = depois de hoje
     .order("data", { ascending: true });
+  parcelasFuturas = futuras || [];
 
   ["gasto", "entrada"].forEach((tipo) => {
-    const lista = (futuras || []).filter((p) => p.tipo === tipo);
-    const total = lista.reduce((soma, p) => soma + Number(p.valor), 0);
-    const grupos = new Set(lista.map((p) => p.grupo_parcela)).size;
     const sufixo = tipo === "gasto" ? "pagar" : "receber";
+    const doMes = parcelasMes[sufixo]; // o que cai ESTE mês (é o número grande)
+    const futuras = parcelasFuturas.filter((p) => p.tipo === tipo);
+    // O que fica pros meses seguintes (é o textinho de baixo)
+    const depois = futuras.filter((p) => p.data >= m.fim);
+    const totalDepois = depois.reduce((soma, p) => soma + Number(p.valor), 0);
 
-    document.getElementById("total-a-" + sufixo).textContent = formatoReal.format(total);
+    document.getElementById("rotulo-a-" + sufixo).textContent =
+      (tipo === "gasto" ? "Parcelas a pagar em " : "Parcelas a receber em ") + m.nome;
+    document.getElementById("total-a-" + sufixo).textContent = formatoReal.format(doMes);
+    document.getElementById("ver-" + sufixo).hidden = futuras.length === 0;
+
     const detalhe = document.getElementById("detalhe-a-" + sufixo);
-    if (lista.length === 0) {
-      detalhe.textContent = "Nenhuma parcela pela frente";
+    if (futuras.length === 0) {
+      detalhe.textContent = doMes > 0 ? "Depois deste mês, não tem mais nada" : "Nenhuma parcela pela frente";
       return;
     }
-    const [ano, mes, dia] = lista[0].data.split("-");
-    detalhe.textContent = lista.length + (lista.length === 1 ? " parcela" : " parcelas")
-      + (grupos > 1 ? " de " + grupos + " lançamentos" : "")
-      + " · próxima em " + dia + "/" + mes + "/" + ano;
+    detalhe.textContent = (depois.length > 0
+      ? "Depois: " + formatoReal.format(totalDepois) + " em " + depois.length + (depois.length === 1 ? " parcela" : " parcelas")
+      : "Depois deste mês, não tem mais nada")
+      + " · próxima em " + dataBR(futuras[0].data);
   });
 }
 
+// "2027-01-23" -> "23/01/2027"
+function dataBR(iso) {
+  const [ano, mes, dia] = iso.split("-");
+  return dia + "/" + mes + "/" + ano;
+}
+
+// ---- Janela "Ver todas": uma linha por compra (ou venda) parcelada ----
+const janelaParcelas = document.getElementById("janela-parcelas");
+const listaParcelasJanela = document.getElementById("lista-parcelas-janela");
+
+function abrirParcelas(tipo) {
+  document.getElementById("titulo-parcelas").textContent = tipo === "gasto" ? "Parcelas a pagar" : "Parcelas a receber";
+  listaParcelasJanela.textContent = "";
+
+  // Junta as parcelas pelo grupo (cada grupo = uma compra parcelada)
+  const grupos = new Map();
+  parcelasFuturas.filter((p) => p.tipo === tipo).forEach((p) => {
+    if (!grupos.has(p.grupo_parcela)) grupos.set(p.grupo_parcela, []);
+    grupos.get(p.grupo_parcela).push(p);
+  });
+
+  grupos.forEach((parcelas) => {
+    const proxima = parcelas[0]; // já vem em ordem de data
+    const restante = parcelas.reduce((soma, p) => soma + Number(p.valor), 0);
+
+    const li = document.createElement("li");
+    li.className = "item-ultimo clicavel " + tipo;
+    li.tabIndex = 0;
+    li.setAttribute("role", "button");
+
+    const textos = document.createElement("div");
+    const titulo = document.createElement("strong");
+    // Tira o "(3/10)" do fim da descrição pra mostrar só o nome
+    titulo.textContent = (proxima.descricao || proxima.categoria).replace(/\s*\(\d+\/\d+\)$/, "");
+    const detalhe = document.createElement("span");
+    detalhe.textContent = "Próxima: " + proxima.parcela + " de " + proxima.total_parcelas
+      + " em " + dataBR(proxima.data) + " · faltam " + parcelas.length;
+    textos.append(titulo, detalhe);
+
+    const valores = document.createElement("div");
+    valores.className = "valores-grupo";
+    const valor = document.createElement("span");
+    valor.className = "valor";
+    valor.textContent = formatoReal.format(restante);
+    const cada = document.createElement("span");
+    cada.textContent = "R$ " + Number(proxima.valor).toFixed(2).replace(".", ",") + " cada";
+    valores.append(valor, cada);
+
+    li.append(textos, valores);
+    // Clicou: fecha a lista e abre a próxima parcela pra corrigir ou apagar
+    const abrir = () => { janelaParcelas.close(); abrirEditar(proxima); };
+    li.addEventListener("click", abrir);
+    li.addEventListener("keydown", (e) => { if (e.key === "Enter") abrir(); });
+    listaParcelasJanela.appendChild(li);
+  });
+
+  janelaParcelas.showModal();
+}
+
+document.getElementById("ver-pagar").addEventListener("click", () => abrirParcelas("gasto"));
+document.getElementById("ver-receber").addEventListener("click", () => abrirParcelas("entrada"));
+document.getElementById("botao-fechar-parcelas").addEventListener("click", () => janelaParcelas.close());
+
 // "Renda − fixos = sobra", com uma barrinha
-function desenharContaMes(m) {
+function desenharContaMes(m, parcelasMes) {
   const caixa = document.getElementById("conta-mes");
   caixa.textContent = "";
   const totalFixos = fixos.reduce((soma, f) => soma + Number(f.valor), 0);
@@ -869,22 +966,32 @@ function desenharContaMes(m) {
     caixa.appendChild(div);
   }
 
+  const pagar = parcelasMes.pagar;
+  const receber = parcelasMes.receber;
+
   if (salario === null) {
     linha("Gastos fixos por mês", formatoReal.format(totalFixos), "gasto");
+    if (pagar > 0) linha("Parcelas a pagar este mês", formatoReal.format(pagar), "gasto");
+    if (receber > 0) linha("Parcelas a receber este mês", formatoReal.format(receber), "entrada");
     const p = document.createElement("p");
     p.className = "vazio";
-    p.textContent = "Me conta sua renda em \"Ajustar saldo\" que eu mostro quanto sobra depois das contas fixas.";
+    p.textContent = "Me conta sua renda em \"Ajustar saldo\" que eu mostro quanto sobra depois das contas fixas e das parcelas.";
     caixa.appendChild(p);
     return;
   }
 
-  const sobra = salario - totalFixos;
+  // Sobra = renda − fixos − parcelas a pagar + parcelas a receber (tudo deste mês)
+  const sobra = salario - totalFixos - pagar + receber;
   linha("Renda do mês", formatoReal.format(salario), "entrada");
   linha("− Gastos fixos", formatoReal.format(totalFixos), "gasto");
+  if (pagar > 0) linha("− Parcelas a pagar", formatoReal.format(pagar), "gasto");
+  if (receber > 0) linha("+ Parcelas a receber", formatoReal.format(receber), "entrada");
   linha("= Sobra pra viver", formatoReal.format(sobra), "total" + (sobra < 0 ? " negativo" : ""));
 
-  // Barrinha: quanto da renda já vai embora com os fixos
-  const porcento = salario > 0 ? Math.min(100, Math.round((totalFixos / salario) * 100)) : 0;
+  // Barrinha: quanto do que entra já vai embora com fixos e parcelas
+  const compromissos = totalFixos + pagar;
+  const entra = salario + receber;
+  const porcento = entra > 0 ? Math.min(100, Math.round((compromissos / entra) * 100)) : 0;
   const barra = document.createElement("div");
   barra.className = "barra";
   const preenchido = document.createElement("span");
@@ -892,7 +999,7 @@ function desenharContaMes(m) {
   barra.appendChild(preenchido);
   const legenda = document.createElement("p");
   legenda.className = "dica";
-  legenda.textContent = "As contas fixas levam " + porcento + "% da sua renda.";
+  legenda.textContent = (pagar > 0 ? "Contas fixas e parcelas levam " : "As contas fixas levam ") + porcento + "% do que entra.";
   caixa.append(barra, legenda);
 
   // Quantos dias faltam pro salário
@@ -996,7 +1103,7 @@ async function pagarFixo(fixo, botao) {
 
 // "Desfazer": marcou como pago sem querer? Apaga o gasto e a conta volta pra "a pagar"
 async function desfazerPagamento(fixo, botao) {
-  if (!confirm('Desmarcar "' + fixo.nome + '" como pago? O gasto lançado é apagado e o saldo volta.')) return;
+  if (!(await confirmar("Desmarcar " + fixo.nome + " como pago?", "O gasto que foi lançado é apagado, o saldo volta e a conta fica de novo como \"a pagar\".", "Desmarcar"))) return;
   botao.disabled = true;
   const m = mesAtual();
   const { error } = await supabaseClient
@@ -1181,7 +1288,7 @@ async function carregarFixos() {
 
 async function apagarFixo(fixo) {
   // confirm = a caixinha "OK / Cancelar" do navegador
-  if (!confirm('Apagar o gasto fixo "' + fixo.nome + '"? Os pagamentos já feitos continuam no extrato.')) return;
+  if (!(await confirmar("Apagar o gasto fixo " + fixo.nome + "?", "Ele para de aparecer todo mês. Os pagamentos já feitos continuam no extrato.", "Apagar"))) return;
   const { error } = await supabaseClient.from("gastos_fixos").delete().eq("id", fixo.id);
   if (error) {
     mensagemFixo.textContent = "Não deu pra apagar: " + error.message;
@@ -1569,6 +1676,491 @@ botaoImportar.addEventListener("click", async () => {
   nomeExtrato.textContent = "OFX ou CSV · até 2 MB";
   carregarUltimos();
   carregarFinancas();
+});
+
+// --- 4g) Tela Extrato: gráfico, filtro por mês ou dia e a lista ---
+// Cada categoria tem sempre a mesma cor, em qualquer gráfico
+const CORES = {
+  "Mercado": "#5B3DF5", "Comida": "#F59E0B", "Contas da casa": "#0F9E8E",
+  "Transporte": "#E11D48", "Lazer": "#9B86FF", "Farmácia": "#0EA5E9",
+  "Roupas": "#EC4899", "Outros": "#94A3B8",
+};
+const CORES_EXTRA = ["#3F25C9", "#14B8A6", "#F97316", "#A855F7", "#84CC16"];
+function corDa(categoria, posicao) {
+  return CORES[categoria] || CORES_EXTRA[posicao % CORES_EXTRA.length];
+}
+
+let periodo = "mes";                 // "mes" ou "dia"
+let mesExtrato = hojeISO().slice(0, 7); // "2026-12"
+let filtroTipo = "todos";            // "todos", "gasto" ou "entrada"
+let filtroCategorias = null;         // null = todas; ou uma lista de categorias
+let lancamentosExtrato = [];
+const filtroDia = document.getElementById("filtro-dia");
+filtroDia.value = hojeISO();
+
+// Soma meses num "AAAA-MM": ("2026-12", 1) -> "2027-01"
+function somarMes(anoMes, quantos) {
+  return somarMeses(anoMes + "-01", quantos).slice(0, 7);
+}
+
+// Primeira letra maiúscula: "dezembro" -> "Dezembro"
+function maiuscula(texto) {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+function nomeDoMes(anoMes) {
+  const [ano, mes] = anoMes.split("-").map(Number);
+  return maiuscula(NOMES_MES[mes - 1]) + " de " + ano;
+}
+
+// Agrupa os gastos por categoria, do maior pro menor
+function gastosPorCategoria(lista) {
+  const somas = {};
+  lista.filter((l) => l.tipo === "gasto").forEach((l) => {
+    somas[l.categoria] = (somas[l.categoria] || 0) + Number(l.valor);
+  });
+  return Object.entries(somas)
+    .map(([categoria, valor]) => ({ categoria, valor }))
+    .sort((a, b) => b.valor - a.valor);
+}
+
+// Na rosca: as 4 maiores ganham fatia; as pequenas viram uma fatia "Outros"
+function juntarPequenas(categorias) {
+  if (categorias.length <= 5) return categorias.map((c) => ({ ...c, grupo: [c.categoria] }));
+  const grandes = categorias.slice(0, 4).map((c) => ({ ...c, grupo: [c.categoria] }));
+  const pequenas = categorias.slice(4);
+  grandes.push({
+    categoria: "Outros",
+    valor: pequenas.reduce((soma, c) => soma + c.valor, 0),
+    grupo: pequenas.map((c) => c.categoria),
+    juntou: pequenas.length,
+  });
+  return grandes;
+}
+
+async function carregarExtrato() {
+  let consulta = supabaseClient
+    .from("lancamentos")
+    .select("id, tipo, valor, categoria, descricao, data, origem, grupo_parcela, parcela, total_parcelas")
+    .order("data", { ascending: false })
+    .order("criado_em", { ascending: false })
+    .limit(1000);
+
+  if (periodo === "mes") {
+    consulta = consulta.gte("data", mesExtrato + "-01").lt("data", somarMes(mesExtrato, 1) + "-01");
+    document.getElementById("nome-periodo").textContent = nomeDoMes(mesExtrato);
+  } else {
+    consulta = consulta.eq("data", filtroDia.value);
+  }
+
+  const { data, error } = await consulta;
+  if (error) {
+    console.error(error);
+    return;
+  }
+  lancamentosExtrato = data;
+  await calcularSaldoMeses();
+  desenharExtrato();
+  desenharSaldoMeses();
+}
+
+// ---- Saldo mês a mês ----
+// Ideia: a gente sabe o saldo de HOJE. Pra achar o saldo no fim de um mês antigo,
+// é só desfazer tudo o que aconteceu depois dele: saldo de hoje − (entradas − gastos) depois daquele mês.
+let saldoMeses = []; // [{ anoMes: "2026-07", saldo: 1234.5 }, ...]
+
+async function calcularSaldoMeses() {
+  saldoMeses = [];
+  if (!perfilFinanceiro) return;
+  const hoje = hojeISO();
+  const mesAtualISO = hoje.slice(0, 7);
+  const primeiro = somarMes(mesAtualISO, -5); // 6 meses contando o atual
+
+  const { data } = await supabaseClient
+    .from("lancamentos")
+    .select("tipo, valor, data")
+    .gte("data", primeiro + "-01")
+    .lte("data", hoje)
+    .limit(5000);
+  const lista = data || [];
+
+  // Não mostra mês antes de a pessoa ter qualquer registro (nem antes do saldo informado)
+  const mesBase = new Date(perfilFinanceiro.base_em).toISOString().slice(0, 7);
+  const datas = lista.map((l) => l.data.slice(0, 7));
+  const comeco = [mesBase, ...datas].sort()[0];
+
+  for (let i = 0; i < 6; i++) {
+    const anoMes = somarMes(primeiro, i);
+    if (anoMes < comeco) continue;
+    const fimDoMes = somarMes(anoMes, 1) + "-01"; // tudo com data >= isso aconteceu "depois"
+    const depois = lista
+      .filter((l) => l.data >= fimDoMes)
+      .reduce((soma, l) => soma + (l.tipo === "entrada" ? Number(l.valor) : -Number(l.valor)), 0);
+    saldoMeses.push({ anoMes, saldo: saldoAtual - depois });
+  }
+}
+
+function desenharSaldoMeses() {
+  const bloco = document.getElementById("bloco-saldo-meses");
+  const svgEl = document.getElementById("grafico-saldo");
+  const tendencia = document.getElementById("tendencia-saldo");
+  svgEl.textContent = "";
+  bloco.hidden = saldoMeses.length < 2; // com 1 mês só não tem linha pra desenhar
+  if (bloco.hidden) return;
+
+  const svg = "http://www.w3.org/2000/svg";
+  // A largura do desenho acompanha a largura da tela (assim o texto não fica gigante nem minúsculo)
+  const L = Math.max(320, Math.round(svgEl.getBoundingClientRect().width) || 640);
+  const A = 230, margemX = 40, topo = 34, base = 180;
+  svgEl.setAttribute("viewBox", "0 0 " + L + " " + A);
+  const valores = saldoMeses.map((p) => p.saldo);
+  let minimo = Math.min(...valores, 0);
+  let maximo = Math.max(...valores, 0);
+  if (maximo === minimo) maximo = minimo + 1;
+  const x = (i) => margemX + (i * (L - 2 * margemX)) / (saldoMeses.length - 1);
+  const y = (v) => base - ((v - minimo) / (maximo - minimo)) * (base - topo);
+  const novo = (tag, atributos) => {
+    const el = document.createElementNS(svg, tag);
+    Object.entries(atributos).forEach(([k, v]) => el.setAttribute(k, v));
+    svgEl.appendChild(el);
+    return el;
+  };
+
+  // Linha do zero (se o saldo passou pro negativo, fica claro onde é o zero)
+  if (minimo < 0) {
+    novo("line", { x1: margemX - 20, x2: L - margemX + 20, y1: y(0), y2: y(0), stroke: "#F3B4C3", "stroke-dasharray": "4 4" });
+  }
+
+  // Área pintadinha embaixo da linha e a linha em si
+  const pontos = saldoMeses.map((p, i) => x(i) + "," + y(p.saldo)).join(" ");
+  const degrade = novo("defs", {});
+  degrade.innerHTML = '<linearGradient id="area-saldo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B3DF5" stop-opacity="0.25"/><stop offset="1" stop-color="#5B3DF5" stop-opacity="0"/></linearGradient>';
+  novo("polygon", { points: x(0) + "," + base + " " + pontos + " " + x(saldoMeses.length - 1) + "," + base, fill: "url(#area-saldo)" });
+  novo("polyline", { points: pontos, fill: "none", stroke: "#5B3DF5", "stroke-width": 3, "stroke-linejoin": "round", "stroke-linecap": "round" });
+
+  saldoMeses.forEach((p, i) => {
+    const negativo = p.saldo < 0;
+    const selecionado = periodo === "mes" && p.anoMes === mesExtrato;
+    const grupo = document.createElementNS(svg, "g");
+    grupo.classList.add("ponto-saldo");
+    grupo.setAttribute("tabindex", "0");
+    grupo.setAttribute("role", "button");
+    svgEl.appendChild(grupo);
+    const dentro = (tag, atributos, texto) => {
+      const el = document.createElementNS(svg, tag);
+      Object.entries(atributos).forEach(([k, v]) => el.setAttribute(k, v));
+      if (texto) el.textContent = texto;
+      grupo.appendChild(el);
+    };
+    dentro("circle", { cx: x(i), cy: y(p.saldo), r: selecionado ? 8 : 6, fill: "#FFFFFF", stroke: negativo ? "#BE123C" : "#5B3DF5", "stroke-width": selecionado ? 4 : 3 });
+    // Valor em cima do ponto (curtinho: "R$ 2,3 mil")
+    // (o contorno branco em volta da letra deixa o valor legível mesmo em cima da linha)
+    dentro("text", { x: x(i), y: y(p.saldo) - 14, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: negativo ? "#BE123C" : "#1E1B3A", stroke: "#FFFFFF", "stroke-width": 5, "paint-order": "stroke", "stroke-linejoin": "round" }, valorCurto(p.saldo));
+    // Nome do mês embaixo
+    const mes = Number(p.anoMes.slice(5));
+    dentro("text", { x: x(i), y: 212, "text-anchor": "middle", "font-size": 13, "font-weight": selecionado ? 800 : 400, fill: selecionado ? "#5B3DF5" : "#5A5670" }, NOMES_MES[mes - 1].slice(0, 3));
+    // Área grande e invisível pra facilitar o clique
+    dentro("rect", { x: x(i) - 30, y: 0, width: 60, height: A, fill: "transparent" });
+    const irPara = () => { periodo = "mes"; mesExtrato = p.anoMes; filtroCategorias = null; ativarPeriodoMes(); carregarExtrato(); };
+    grupo.addEventListener("click", irPara);
+    grupo.addEventListener("keydown", (e) => { if (e.key === "Enter") irPara(); });
+  });
+
+  // Subiu ou desceu, comparando o primeiro e o último mês
+  const diferenca = valores[valores.length - 1] - valores[0];
+  tendencia.className = "tendencia " + (diferenca >= 0 ? "subiu" : "desceu");
+  tendencia.textContent = (diferenca >= 0 ? "▲ subiu " : "▼ desceu ") + formatoReal.format(Math.abs(diferenca)) + " no período";
+}
+
+// Se a janela mudar de tamanho, redesenha o gráfico na largura nova
+let esperaRedesenhar = null;
+window.addEventListener("resize", () => {
+  clearTimeout(esperaRedesenhar);
+  esperaRedesenhar = setTimeout(() => {
+    if (!document.getElementById("bloco-saldo-meses").hidden) desenharSaldoMeses();
+  }, 200);
+});
+
+// 2345.6 -> "R$ 2,3 mil"; 850 -> "R$ 850"
+function valorCurto(valor) {
+  const sinal = valor < 0 ? "-" : "";
+  const v = Math.abs(valor);
+  if (v >= 1000000) return sinal + "R$ " + (v / 1000000).toFixed(1).replace(".", ",") + " mi";
+  if (v >= 1000) return sinal + "R$ " + (v / 1000).toFixed(1).replace(".", ",") + " mil";
+  return sinal + "R$ " + Math.round(v);
+}
+
+// Deixa os botões Mês/Dia mostrando "Mês" (usado quando clica num ponto do gráfico)
+function ativarPeriodoMes() {
+  document.querySelectorAll(".periodo").forEach((b) => {
+    const ativo = b.dataset.periodo === "mes";
+    b.classList.toggle("ativo", ativo);
+    b.setAttribute("aria-pressed", ativo ? "true" : "false");
+  });
+  document.getElementById("navegar-mes").hidden = false;
+  filtroDia.hidden = true;
+}
+
+function desenharExtrato() {
+  const lista = lancamentosExtrato;
+  const entrou = lista.filter((l) => l.tipo === "entrada").reduce((s, l) => s + Number(l.valor), 0);
+  const saiu = lista.filter((l) => l.tipo === "gasto").reduce((s, l) => s + Number(l.valor), 0);
+  const resultado = entrou - saiu;
+  document.getElementById("extrato-entrou").textContent = formatoReal.format(entrou);
+  document.getElementById("extrato-saiu").textContent = formatoReal.format(saiu);
+  const elResultado = document.getElementById("extrato-resultado");
+  elResultado.textContent = (resultado > 0 ? "+ " : "") + formatoReal.format(resultado);
+  elResultado.parentElement.classList.toggle("negativo", resultado < 0);
+
+  // Embaixo do resultado: o saldo no fim daquele mês (se a gente souber)
+  const doMes = periodo === "mes" && saldoMeses.find((p) => p.anoMes === mesExtrato);
+  document.getElementById("saldo-fim-mes").textContent = doMes
+    ? (mesExtrato === hojeISO().slice(0, 7) ? "Saldo hoje: " : "Saldo no fim do mês: ") + formatoReal.format(doMes.saldo)
+    : "";
+
+  desenharGrafico(gastosPorCategoria(lista), saiu);
+  desenharListaExtrato();
+}
+
+// Desenha a rosca (computador) e as barras (celular) com os mesmos dados
+function desenharGrafico(categorias, total) {
+  const rosca = document.getElementById("rosca");
+  const legenda = document.getElementById("legenda-rosca");
+  const barras = document.getElementById("barras-extrato");
+  const fala = document.getElementById("fala-extrato");
+  rosca.textContent = "";
+  legenda.textContent = "";
+  barras.textContent = "";
+
+  const vazio = categorias.length === 0;
+  document.getElementById("grafico-extrato").hidden = vazio;
+  document.getElementById("vazio-grafico").hidden = !vazio;
+  fala.hidden = vazio;
+  if (vazio) return;
+
+  const fatias = juntarPequenas(categorias);
+  const svg = "http://www.w3.org/2000/svg"; // desenho SVG precisa desse "endereço"
+
+  // Cada fatia é um círculo com só um pedaço da borda pintado (stroke-dasharray)
+  const raio = 80;
+  const volta = 2 * Math.PI * raio; // o tamanho da borda inteira
+  let andou = 0;
+  fatias.forEach((f, i) => {
+    const tamanho = (f.valor / total) * volta;
+    const espaco = fatias.length > 1 ? 3 : 0; // um risquinho branco entre as fatias
+    const circulo = document.createElementNS(svg, "circle");
+    circulo.setAttribute("cx", 110);
+    circulo.setAttribute("cy", 110);
+    circulo.setAttribute("r", raio);
+    circulo.setAttribute("fill", "none");
+    circulo.setAttribute("stroke", corDa(f.categoria, i));
+    circulo.setAttribute("stroke-width", 30);
+    circulo.setAttribute("stroke-dasharray", Math.max(tamanho - espaco, 0.5) + " " + volta);
+    circulo.setAttribute("stroke-dashoffset", -andou);
+    circulo.setAttribute("transform", "rotate(-90 110 110)"); // começa no topo
+    circulo.classList.add("fatia");
+    circulo.addEventListener("click", () => filtrarCategoria(f));
+    rosca.appendChild(circulo);
+    andou += tamanho;
+  });
+
+  // Texto no meio da rosca
+  [["Gasto no período", 102, 12, 400, "#5A5670"], [formatoReal.format(total), 124, 17, 800, "#1E1B3A"]].forEach(([texto, y, tam, peso, cor]) => {
+    const t = document.createElementNS(svg, "text");
+    t.setAttribute("x", 110);
+    t.setAttribute("y", y);
+    t.setAttribute("text-anchor", "middle");
+    t.setAttribute("font-size", tam);
+    t.setAttribute("font-weight", peso);
+    t.setAttribute("fill", cor);
+    t.textContent = texto;
+    rosca.appendChild(t);
+  });
+
+  // Lista do lado da rosca (computador) — mostra as fatias, com "Outros" juntando as pequenas
+  fatias.forEach((f, i) => {
+    const li = document.createElement("li");
+    li.tabIndex = 0;
+    li.setAttribute("role", "button");
+    const bolinha = document.createElement("span");
+    bolinha.className = "bolinha";
+    bolinha.style.background = corDa(f.categoria, i);
+    const nome = document.createElement("span");
+    nome.className = "nome";
+    nome.textContent = f.categoria + (f.juntou ? " (" + f.juntou + " categorias)" : "");
+    const pct = document.createElement("span");
+    pct.className = "pct";
+    pct.textContent = Math.round((f.valor / total) * 100) + "%";
+    const valor = document.createElement("span");
+    valor.className = "valor";
+    valor.textContent = formatoReal.format(f.valor);
+    li.append(bolinha, nome, pct, valor);
+    li.addEventListener("click", () => filtrarCategoria(f));
+    li.addEventListener("keydown", (e) => { if (e.key === "Enter") filtrarCategoria(f); });
+    legenda.appendChild(li);
+  });
+
+  // Barras (celular) — todas as categorias, da maior pra menor
+  desenharBarras(barras, categorias, total, (c) => filtrarCategoria({ categoria: c.categoria, grupo: [c.categoria] }));
+
+  // A Finu explica o gráfico numa frase
+  const maior = categorias[0];
+  const pctMaior = Math.round((maior.valor / total) * 100);
+  const quando = periodo === "mes" ? "em " + NOMES_MES[Number(mesExtrato.slice(5)) - 1] : "nesse dia";
+  fala.textContent = "";
+  const raposa = document.querySelector(".marca-menu .raposa").cloneNode(true);
+  const frase = document.createElement("p");
+  const destaque = document.createElement("strong");
+  destaque.textContent = maior.categoria;
+  frase.append(destaque, " levou " + pctMaior + "% dos seus gastos " + quando + ".");
+  fala.append(raposa, frase);
+}
+
+// Barras deitadas: usadas no Extrato (celular) e no mini gráfico do Início
+function desenharBarras(ul, categorias, total, aoClicar) {
+  ul.textContent = "";
+  const maior = categorias.length ? categorias[0].valor : 1;
+  categorias.forEach((c, i) => {
+    const li = document.createElement("li");
+    const linha = document.createElement("div");
+    linha.className = "linha-barra";
+    const nome = document.createElement("span");
+    nome.textContent = c.categoria;
+    const valor = document.createElement("strong");
+    valor.textContent = formatoReal.format(c.valor) + " · " + Math.round((c.valor / total) * 100) + "%";
+    linha.append(nome, valor);
+    const trilho = document.createElement("div");
+    trilho.className = "trilho";
+    const cheio = document.createElement("span");
+    cheio.style.width = Math.max(2, (c.valor / maior) * 100) + "%";
+    cheio.style.background = corDa(c.categoria, i);
+    trilho.appendChild(cheio);
+    li.append(linha, trilho);
+    if (aoClicar) {
+      li.tabIndex = 0;
+      li.setAttribute("role", "button");
+      li.addEventListener("click", () => aoClicar(c));
+      li.addEventListener("keydown", (e) => { if (e.key === "Enter") aoClicar(c); });
+    }
+    ul.appendChild(li);
+  });
+}
+
+// Clicou numa fatia ou barra: a lista mostra só aquela categoria
+function filtrarCategoria(fatia) {
+  filtroCategorias = fatia.grupo;
+  filtroTipo = "gasto";
+  document.getElementById("nome-filtro-categoria").textContent =
+    fatia.categoria === "Outros" && fatia.grupo.length > 1 ? "Outros (" + fatia.grupo.join(", ") + ")" : fatia.categoria;
+  desenharListaExtrato();
+  document.getElementById("lista-extrato").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+document.getElementById("limpar-categoria").addEventListener("click", () => {
+  filtroCategorias = null;
+  desenharListaExtrato();
+});
+
+// A lista, separada por dia: "23 de dezembro · quarta"
+function desenharListaExtrato() {
+  const caixa = document.getElementById("lista-extrato");
+  caixa.textContent = "";
+  document.querySelectorAll(".filtro-tipo").forEach((b) => b.classList.toggle("ativo", b.dataset.filtro === filtroTipo));
+  document.getElementById("filtro-categoria").hidden = !filtroCategorias;
+
+  const hoje = hojeISO();
+  const lista = lancamentosExtrato.filter((l) =>
+    (filtroTipo === "todos" || l.tipo === filtroTipo) &&
+    (!filtroCategorias || filtroCategorias.includes(l.categoria)));
+  document.getElementById("vazio-extrato").hidden = lista.length > 0;
+
+  let diaAtual = "";
+  let ul = null;
+  lista.forEach((item) => {
+    if (item.data !== diaAtual) {
+      diaAtual = item.data;
+      const [ano, mes, dia] = item.data.split("-").map(Number);
+      const titulo = document.createElement("h3");
+      titulo.className = "titulo-dia";
+      titulo.textContent = dia + " de " + NOMES_MES[mes - 1] + " · " + maiuscula(DIAS_SEMANA[new Date(ano, mes - 1, dia).getDay()]);
+      ul = document.createElement("ul");
+      ul.className = "lista-ultimos";
+      caixa.append(titulo, ul);
+    }
+    const li = document.createElement("li");
+    li.className = "item-ultimo clicavel " + item.tipo;
+    li.tabIndex = 0;
+    li.setAttribute("role", "button");
+
+    const textos = document.createElement("div");
+    const titulo = document.createElement("strong");
+    titulo.textContent = item.descricao || item.categoria;
+    const detalhe = document.createElement("span");
+    detalhe.textContent = item.categoria
+      + (item.origem === "extrato" ? " · do extrato" : item.origem === "fixo" ? " · conta fixa" : "")
+      + (item.data > hoje ? " · agendado" : "");
+    textos.append(titulo, detalhe);
+
+    const valor = document.createElement("span");
+    valor.className = "valor";
+    valor.textContent = (item.tipo === "gasto" ? "− " : "+ ") + formatoReal.format(item.valor);
+
+    li.append(textos, valor);
+    li.addEventListener("click", () => abrirEditar(item));
+    li.addEventListener("keydown", (e) => { if (e.key === "Enter") abrirEditar(item); });
+    ul.appendChild(li);
+  });
+}
+
+// Botões do filtro: Mês/Dia, setinhas do mês, o dia, e Tudo/Gastos/Entradas
+document.querySelectorAll(".periodo").forEach((botao) => {
+  botao.addEventListener("click", () => {
+    periodo = botao.dataset.periodo;
+    document.querySelectorAll(".periodo").forEach((b) => {
+      b.classList.toggle("ativo", b === botao);
+      b.setAttribute("aria-pressed", b === botao ? "true" : "false");
+    });
+    document.getElementById("navegar-mes").hidden = periodo !== "mes";
+    filtroDia.hidden = periodo !== "dia";
+    filtroCategorias = null;
+    carregarExtrato();
+  });
+});
+document.getElementById("mes-anterior").addEventListener("click", () => { mesExtrato = somarMes(mesExtrato, -1); filtroCategorias = null; carregarExtrato(); });
+document.getElementById("mes-seguinte").addEventListener("click", () => { mesExtrato = somarMes(mesExtrato, 1); filtroCategorias = null; carregarExtrato(); });
+filtroDia.addEventListener("change", () => { if (filtroDia.value) { filtroCategorias = null; carregarExtrato(); } });
+document.querySelectorAll(".filtro-tipo").forEach((botao) => {
+  botao.addEventListener("click", () => {
+    filtroTipo = botao.dataset.filtro;
+    if (filtroTipo !== "gasto") filtroCategorias = null;
+    desenharListaExtrato();
+  });
+});
+
+// Abrir a tela Extrato carrega os dados
+document.querySelector('.item-menu[data-tela="extrato"]').addEventListener("click", carregarExtrato);
+
+// Mini gráfico do Início: as 3 categorias que mais pesaram no mês
+async function desenharMiniGrafico(m) {
+  const { data } = await supabaseClient
+    .from("lancamentos")
+    .select("tipo, valor, categoria")
+    .eq("tipo", "gasto")
+    .gte("data", m.inicio)
+    .lt("data", m.fim);
+  const categorias = gastosPorCategoria(data || []);
+  const total = categorias.reduce((s, c) => s + c.valor, 0);
+  document.getElementById("titulo-mini").textContent = "Onde mais pesou em " + m.nome;
+  document.getElementById("vazio-mini").hidden = categorias.length > 0;
+  desenharBarras(document.getElementById("lista-mini"), categorias.slice(0, 3), total || 1, null);
+}
+
+document.getElementById("ir-extrato").addEventListener("click", () => {
+  periodo = "mes";
+  mesExtrato = hojeISO().slice(0, 7);
+  ativarPeriodoMes();
+  abrirTela("extrato");
+  carregarExtrato();
 });
 
 // --- 5) Recolher / fixar o menu (computador) ---
