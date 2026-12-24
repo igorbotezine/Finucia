@@ -17,6 +17,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
     <span class="nome-estilizado">Finúcia</span>
+    <span id="saldo-topo" class="saldo-mini" hidden></span>
   </header>
 
   <!-- Fundo escuro que aparece atrás do menu no celular -->
@@ -71,6 +72,11 @@
 
     <!-- Rodapé do menu: cartão de quem entrou (clicável pra editar) + botão Sair -->
     <div class="menu-rodape">
+      <!-- Saldo sempre à vista no menu -->
+      <div id="saldo-menu" class="saldo-menu rotulo" hidden>
+        <span>Saldo atual</span>
+        <strong id="saldo-menu-valor"></strong>
+      </div>
       <button type="button" id="botao-perfil" class="cartao-usuario" title="Editar seu perfil">
         <span id="avatar" class="avatar" aria-hidden="true"></span>
         <span class="rotulo dados-usuario">
@@ -92,20 +98,159 @@
     <section class="tela" data-tela="inicio">
       <p class="sobretitulo">Visão geral</p>
       <h1>Início</h1>
-      <p class="nota">Aqui vai aparecer o resumo do seu mês: quanto entrou, quanto saiu e quanto sobrou.</p>
-      <div class="em-breve">Em breve</div>
+
+      <!-- Cartão grande do saldo -->
+      <div id="cartao-saldo" class="cartao-saldo">
+        <div>
+          <span class="rotulo-saldo">Saldo atual</span>
+          <strong id="saldo-valor" class="saldo-valor">R$ 0,00</strong>
+          <span id="saldo-desde" class="saldo-desde"></span>
+        </div>
+        <button type="button" id="botao-ajustar-saldo" class="botao-ajustar">Ajustar saldo</button>
+      </div>
+
+      <!-- Entrou e saiu no mês -->
+      <div class="grade-resumo">
+        <div class="cartao-resumo entrada">
+          <span id="rotulo-entrou">Entrou no mês</span>
+          <strong id="total-entrou">R$ 0,00</strong>
+        </div>
+        <div class="cartao-resumo gasto">
+          <span id="rotulo-saiu">Saiu no mês</span>
+          <strong id="total-saiu">R$ 0,00</strong>
+        </div>
+      </div>
+
+      <div class="grade-adicionar">
+        <!-- Salário menos gastos fixos -->
+        <div class="cartao-form">
+          <h2 class="titulo-bloco">Seu mês</h2>
+          <div id="conta-mes"></div>
+        </div>
+
+        <!-- Contas fixas do mês, com botão "Paguei" -->
+        <div class="cartao-form">
+          <h2 class="titulo-bloco">Contas fixas deste mês</h2>
+          <ul id="lista-fixos-mes" class="lista-ultimos"></ul>
+          <p id="vazio-fixos-mes" class="vazio">Você ainda não cadastrou gastos fixos. Cadastre em Adicionar → Gastos fixos.</p>
+          <p id="mensagem-fixos-mes" class="mensagem" role="status"></p>
+        </div>
+      </div>
     </section>
 
     <section class="tela" data-tela="adicionar" hidden>
       <p class="sobretitulo">Registrar</p>
       <h1>Adicionar</h1>
+
+      <!-- Três jeitos de adicionar: um por vez -->
+      <div class="abas-modo" role="tablist" aria-label="Jeito de adicionar">
+        <button type="button" class="aba-modo ativa" data-modo="lancar">Lançar</button>
+        <button type="button" class="aba-modo" data-modo="fixos">Gastos fixos</button>
+        <button type="button" class="aba-modo" data-modo="extrato">Importar extrato</button>
+      </div>
+
+      <!-- ===== Modo 1: lançar na mão ===== -->
+      <div class="modo" data-modo="lancar">
       <!-- Escolha do tipo: gasto (saiu dinheiro) ou entrada (entrou dinheiro) -->
       <div class="seletor-tipo" role="group" aria-label="Tipo de registro">
         <button type="button" class="tipo ativo" data-tipo="gasto" aria-pressed="true">Gasto</button>
         <button type="button" class="tipo" data-tipo="entrada" aria-pressed="false">Entrada</button>
       </div>
       <p id="nota-adicionar" class="nota">Registre um gasto: valor, categoria e descrição.</p>
-      <div class="em-breve">Em breve</div>
+
+      <div class="grade-adicionar">
+        <!-- Formulário do lançamento -->
+        <form id="form-lancamento" class="cartao-form">
+          <label for="campo-valor">Valor</label>
+          <div class="campo-dinheiro">
+            <span aria-hidden="true">R$</span>
+            <input type="text" id="campo-valor" inputmode="decimal" placeholder="0,00" autocomplete="off" required>
+          </div>
+
+          <fieldset class="categorias">
+            <legend>Categoria</legend>
+            <!-- As opções são criadas pelo JavaScript, conforme o tipo -->
+            <div id="lista-categorias" class="lista-categorias"></div>
+          </fieldset>
+
+          <label for="campo-descricao">Descrição <span class="opcional">(opcional)</span></label>
+          <input type="text" id="campo-descricao" placeholder="Ex.: Uber pro trabalho" maxlength="120">
+
+          <label for="campo-data">Data</label>
+          <input type="date" id="campo-data" required>
+
+          <button type="submit" id="botao-salvar-lancamento" class="botao">Salvar gasto</button>
+          <p id="mensagem-lancamento" class="mensagem" role="status"></p>
+        </form>
+
+        <!-- Últimos registros da pessoa -->
+        <div class="cartao-form">
+          <h2 class="titulo-bloco">Seus últimos registros</h2>
+          <ul id="lista-ultimos" class="lista-ultimos"></ul>
+          <p id="vazio-ultimos" class="vazio">Nada por aqui ainda. Que tal registrar o primeiro?</p>
+        </div>
+      </div>
+      </div>
+
+      <!-- ===== Modo 2: gastos fixos ===== -->
+      <div class="modo" data-modo="fixos" hidden>
+        <p class="nota">Contas que se repetem todo mês, tipo luz, internet e a fatura do cartão. Você cadastra uma vez e a Finúcia lembra todo mês.</p>
+        <div class="grade-adicionar">
+          <form id="form-fixo" class="cartao-form">
+            <label for="fixo-nome">Nome da conta</label>
+            <input type="text" id="fixo-nome" placeholder="Ex.: Conta de luz" maxlength="40" required>
+
+            <label for="fixo-valor">Valor por mês</label>
+            <div class="campo-dinheiro">
+              <span aria-hidden="true">R$</span>
+              <input type="text" id="fixo-valor" inputmode="decimal" placeholder="0,00" autocomplete="off" required>
+            </div>
+
+            <label for="fixo-dia">Dia que vence</label>
+            <input type="number" id="fixo-dia" min="1" max="31" placeholder="Ex.: 10" required>
+
+            <label for="fixo-categoria">Categoria</label>
+            <select id="fixo-categoria"></select>
+
+            <button type="submit" id="botao-salvar-fixo" class="botao">Salvar gasto fixo</button>
+            <p id="mensagem-fixo" class="mensagem" role="status"></p>
+          </form>
+
+          <div class="cartao-form">
+            <h2 class="titulo-bloco">Seus gastos fixos</h2>
+            <ul id="lista-fixos" class="lista-ultimos"></ul>
+            <p id="vazio-fixos" class="vazio">Nenhum gasto fixo ainda.</p>
+            <p id="total-fixos" class="total-fixos" hidden></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== Modo 3: importar extrato do banco ===== -->
+      <div class="modo" data-modo="extrato" hidden>
+        <p class="nota">No app ou no site do seu banco, procure "exportar extrato" e baixe em <strong>OFX</strong> (quase todo banco tem) ou <strong>CSV</strong>. Depois escolha o arquivo aqui. Nada é salvo antes de você conferir.</p>
+        <div class="cartao-form">
+          <div class="linha-arquivo">
+            <label for="campo-extrato" class="botao-foto">Escolher arquivo</label>
+            <input type="file" id="campo-extrato" accept=".ofx,.csv,.txt" hidden>
+            <span id="nome-extrato" class="dica">OFX ou CSV · até 2 MB</span>
+          </div>
+          <label class="marcar">
+            <input type="checkbox" id="extrato-cartao">
+            É fatura de cartão (no CSV, valor positivo vira gasto)
+          </label>
+          <p id="mensagem-extrato" class="mensagem" role="status"></p>
+
+          <div id="previa-extrato" hidden>
+            <div class="topo-previa">
+              <label class="marcar"><input type="checkbox" id="marcar-todos" checked> Marcar todos</label>
+              <span id="resumo-previa" class="dica"></span>
+            </div>
+            <ul id="lista-previa" class="lista-previa"></ul>
+            <p id="aviso-saldo-extrato" class="dica"></p>
+            <button type="button" id="botao-importar" class="botao">Importar</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="tela" data-tela="extrato" hidden>
@@ -150,6 +295,60 @@
       <div class="janela-acoes">
         <button type="button" id="botao-cancelar-perfil" class="botao secundario">Cancelar</button>
         <button type="submit" id="botao-salvar-perfil" class="botao">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== JANELA DE BOAS-VINDAS DA FINU: saldo e salário ===== -->
+  <dialog id="janela-saldo" class="janela">
+    <form id="form-saldo">
+      <div class="finu-fala">
+        <svg class="raposa" viewBox="0 0 100 100" aria-hidden="true">
+          <polygon points="14,8 40,30 50,30 50,94 10,50" fill="#5B3DF5" stroke="#5B3DF5" stroke-linejoin="round" stroke-width="3"/>
+          <polygon points="50,30 60,30 86,8 90,50 50,94" fill="#9B86FF" stroke="#9B86FF" stroke-linejoin="round" stroke-width="3"/>
+          <polygon points="19,16 33,29 22,31" fill="#C9BDFF"/>
+          <polygon points="81,16 67,29 78,31" fill="#C9BDFF"/>
+          <circle cx="30" cy="63" r="3.4" fill="#1E1B3A"/>
+          <circle cx="70" cy="63" r="3.4" fill="#1E1B3A"/>
+          <polygon points="44,83 56,83 50,90" fill="#1E1B3A" stroke="#1E1B3A" stroke-linejoin="round" stroke-width="3"/>
+        </svg>
+        <div>
+          <h2 id="titulo-saldo">Oi! Eu sou a Finu.</h2>
+          <p id="nota-saldo" class="nota">Pra eu cuidar das suas contas, me conta: quanto você tem na conta hoje?</p>
+        </div>
+      </div>
+
+      <label for="campo-saldo">Seu saldo hoje</label>
+      <div class="campo-dinheiro">
+        <span aria-hidden="true">R$</span>
+        <input type="text" id="campo-saldo" inputmode="decimal" placeholder="0,00" autocomplete="off" required>
+      </div>
+      <label class="marcar negativo">
+        <input type="checkbox" id="campo-negativo">
+        Estou no negativo
+      </label>
+
+      <label for="campo-salario">Sua renda por mês <span class="opcional">(opcional)</span></label>
+      <div class="campo-dinheiro">
+        <span aria-hidden="true">R$</span>
+        <input type="text" id="campo-salario" inputmode="decimal" placeholder="0,00" autocomplete="off">
+      </div>
+
+      <label for="campo-tipo-dia">Como ela cai? <span class="opcional">(opcional)</span></label>
+      <select id="campo-tipo-dia">
+        <option value="fixo">Num dia fixo do mês (ex.: todo dia 10)</option>
+        <option value="util">Num dia útil (ex.: 5º dia útil)</option>
+      </select>
+
+      <label for="campo-dia-salario" id="rotulo-dia-salario">Que dia?</label>
+      <input type="number" id="campo-dia-salario" min="1" max="31" placeholder="Ex.: 10">
+      <p id="previa-dia-salario" class="dica"></p>
+
+      <p id="mensagem-saldo" class="mensagem" role="status"></p>
+
+      <div class="janela-acoes">
+        <button type="button" id="botao-cancelar-saldo" class="botao secundario">Cancelar</button>
+        <button type="submit" id="botao-salvar-saldo" class="botao">Começar</button>
       </div>
     </form>
   </dialog>
