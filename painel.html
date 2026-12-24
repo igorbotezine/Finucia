@@ -11,27 +11,148 @@
 <!-- A página começa escondida (classe "carregando") até o JS confirmar o login -->
 <body class="pagina-painel carregando">
 
-  <header class="topo">
-    <div class="marca pequena">
-      <svg class="raposa" viewBox="0 0 100 100" aria-hidden="true">
-        <polygon points="14,8 40,30 50,30 50,94 10,50" fill="#5B3DF5" stroke="#5B3DF5" stroke-linejoin="round" stroke-width="3"/>
-        <polygon points="50,30 60,30 86,8 90,50 50,94" fill="#9B86FF" stroke="#9B86FF" stroke-linejoin="round" stroke-width="3"/>
-        <polygon points="19,16 33,29 22,31" fill="#C9BDFF"/>
-        <polygon points="81,16 67,29 78,31" fill="#C9BDFF"/>
-        <circle cx="30" cy="63" r="3.4" fill="#1E1B3A"/>
-        <circle cx="70" cy="63" r="3.4" fill="#1E1B3A"/>
-        <polygon points="44,83 56,83 50,90" fill="#1E1B3A" stroke="#1E1B3A" stroke-linejoin="round" stroke-width="3"/>
-      </svg>
-      <span class="nome">Finúcia</span>
-    </div>
-    <button type="button" id="botao-sair" class="botao secundario">Sair</button>
+  <!-- Barra de cima: só aparece no celular -->
+  <header class="topo-celular">
+    <button type="button" id="botao-menu" class="botao-menu" aria-label="Abrir menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <span class="nome-estilizado">Finúcia</span>
   </header>
 
-  <main class="conteudo">
-    <h1>Olá!</h1>
-    <p>Você entrou como <strong id="email-usuario"></strong>.</p>
-    <p class="nota">Aqui vai ficar a tela principal, com o menu e os seus gastos. É a próxima parte do projeto.</p>
+  <!-- Fundo escuro que aparece atrás do menu no celular -->
+  <div id="fundo-menu" class="fundo-menu"></div>
+
+  <!-- ===== MENU LATERAL ===== -->
+  <aside id="menu" class="menu">
+
+    <div class="menu-topo">
+      <div class="marca-menu">
+        <svg class="raposa" viewBox="0 0 100 100" aria-hidden="true">
+          <polygon points="14,8 40,30 50,30 50,94 10,50" fill="#5B3DF5" stroke="#5B3DF5" stroke-linejoin="round" stroke-width="3"/>
+          <polygon points="50,30 60,30 86,8 90,50 50,94" fill="#9B86FF" stroke="#9B86FF" stroke-linejoin="round" stroke-width="3"/>
+          <polygon points="19,16 33,29 22,31" fill="#C9BDFF"/>
+          <polygon points="81,16 67,29 78,31" fill="#C9BDFF"/>
+          <circle cx="30" cy="63" r="3.4" fill="#1E1B3A"/>
+          <circle cx="70" cy="63" r="3.4" fill="#1E1B3A"/>
+          <polygon points="44,83 56,83 50,90" fill="#1E1B3A" stroke="#1E1B3A" stroke-linejoin="round" stroke-width="3"/>
+        </svg>
+        <div class="rotulo marca-textos">
+          <span class="nome-estilizado">Finúcia</span>
+          <span class="slogan">finanças com astúcia</span>
+        </div>
+      </div>
+
+      <!-- Botão de recolher/fixar o menu (só no computador) -->
+      <button type="button" id="botao-recolher" class="botao-recolher" aria-label="Recolher menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>
+    </div>
+
+    <!-- Cada botão tem um data-tela, que diz qual tela ele abre -->
+    <nav class="menu-itens">
+      <button type="button" class="item-menu ativo" data-tela="inicio" title="Início">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span class="rotulo">Início</span>
+      </button>
+      <button type="button" class="item-menu" data-tela="adicionar" title="Adicionar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+        <span class="rotulo">Adicionar</span>
+      </button>
+      <button type="button" class="item-menu" data-tela="extrato" title="Extrato">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h4"/></svg>
+        <span class="rotulo">Extrato</span>
+      </button>
+      <button type="button" class="item-menu" data-tela="ia" title="Fala com a Finu">
+        <!-- Ícone: a raposinha em traço, a "cara" da nossa IA -->
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l5 5h6l5-5v9l-8 9-8-9z"/><path d="M9.5 12.5h.01M14.5 12.5h.01"/></svg>
+        <span class="rotulo">Fala com a Finu</span>
+      </button>
+    </nav>
+
+    <!-- Rodapé do menu: cartão de quem entrou (clicável pra editar) + botão Sair -->
+    <div class="menu-rodape">
+      <button type="button" id="botao-perfil" class="cartao-usuario" title="Editar seu perfil">
+        <span id="avatar" class="avatar" aria-hidden="true"></span>
+        <span class="rotulo dados-usuario">
+          <span class="ola">Olá,</span>
+          <span id="nome-usuario" class="nome-usuario"></span>
+        </span>
+      </button>
+      <button type="button" id="botao-sair" class="botao-sair" title="Sair">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>
+        <span class="rotulo">Sair</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ===== CONTEÚDO (lado direito) ===== -->
+  <!-- Só uma "tela" aparece por vez. As outras ficam com o atributo hidden. -->
+  <main class="conteudo-app">
+
+    <section class="tela" data-tela="inicio">
+      <p class="sobretitulo">Visão geral</p>
+      <h1>Início</h1>
+      <p class="nota">Aqui vai aparecer o resumo do seu mês: quanto entrou, quanto saiu e quanto sobrou.</p>
+      <div class="em-breve">Em breve</div>
+    </section>
+
+    <section class="tela" data-tela="adicionar" hidden>
+      <p class="sobretitulo">Registrar</p>
+      <h1>Adicionar</h1>
+      <!-- Escolha do tipo: gasto (saiu dinheiro) ou entrada (entrou dinheiro) -->
+      <div class="seletor-tipo" role="group" aria-label="Tipo de registro">
+        <button type="button" class="tipo ativo" data-tipo="gasto" aria-pressed="true">Gasto</button>
+        <button type="button" class="tipo" data-tipo="entrada" aria-pressed="false">Entrada</button>
+      </div>
+      <p id="nota-adicionar" class="nota">Registre um gasto: valor, categoria e descrição.</p>
+      <div class="em-breve">Em breve</div>
+    </section>
+
+    <section class="tela" data-tela="extrato" hidden>
+      <p class="sobretitulo">Análise</p>
+      <h1>Extrato</h1>
+      <p class="nota">Aqui vão ficar todos os seus gastos e entradas, o gráfico por categoria e o filtro por dia ou por mês.</p>
+      <div class="em-breve">Em breve</div>
+    </section>
+
+    <section class="tela" data-tela="ia" hidden>
+      <p class="sobretitulo">Assistente</p>
+      <h1>Fala com a Finu</h1>
+      <p class="nota">A Finu é a nossa raposinha esperta. Aqui ela vai analisar seus gastos e dar dicas para economizar.</p>
+      <div class="em-breve">Em breve</div>
+    </section>
+
   </main>
+
+  <!-- ===== JANELA DO PERFIL: nome e foto ===== -->
+  <!-- <dialog> é uma janelinha que abre por cima da página -->
+  <dialog id="janela-perfil" class="janela">
+    <form id="form-perfil">
+      <h2 id="titulo-perfil">Como a gente vai te chamar?</h2>
+      <p class="nota">Assim a Finúcia fica com a sua cara.</p>
+
+      <div class="foto-escolha">
+        <span id="previa-foto" class="avatar grande" aria-hidden="true"></span>
+        <div class="foto-acoes">
+          <label for="campo-foto" class="botao-foto">Escolher foto</label>
+          <input type="file" id="campo-foto" accept="image/png, image/jpeg, image/webp" hidden>
+          <span class="dica">Opcional · até 2 MB</span>
+        </div>
+      </div>
+
+      <label for="campo-nome">Seu nome</label>
+      <input type="text" id="campo-nome" placeholder="Ex.: Igor" maxlength="30" required>
+      <!-- Só aqui aparece o e-mail, pra pessoa conferir com qual conta entrou -->
+      <p class="email-conta">Conta: <span id="email-perfil"></span></p>
+
+      <p id="mensagem-perfil" class="mensagem" role="status"></p>
+
+      <div class="janela-acoes">
+        <button type="button" id="botao-cancelar-perfil" class="botao secundario">Cancelar</button>
+        <button type="submit" id="botao-salvar-perfil" class="botao">Salvar</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>

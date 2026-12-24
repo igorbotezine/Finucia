@@ -137,15 +137,264 @@ input:focus { border-color: var(--violeta); }
 /* ---------- Página do painel ---------- */
 .carregando { visibility: hidden; } /* esconde até confirmar o login */
 
-.topo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 24px;
-  background: #FFFFFF;
-  border-bottom: 1px solid #ECE9F5;
+/* Nome "Finúcia" com degradê roxo: a assinatura da marca */
+.nome-estilizado {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  background: linear-gradient(90deg, var(--violeta-escuro), var(--violeta) 55%, var(--violeta-claro));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-.conteudo { max-width: 720px; margin: 48px auto; padding: 0 24px; }
-.conteudo h1 { font-size: 32px; margin: 0 0 12px; }
-.nota { color: var(--texto-suave); }
+/* ===== Menu lateral (computador) ===== */
+.menu {
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  z-index: 20;
+  width: 272px;
+  background: #FFFFFF;
+  border-right: 1px solid #ECE9F5;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  overflow: hidden;
+  transition: width 0.22s ease, box-shadow 0.22s ease;
+}
+
+.menu-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.marca-menu { display: flex; align-items: center; gap: 10px; padding-left: 4px; min-width: 0; }
+.marca-menu .raposa { width: 38px; height: 38px; flex-shrink: 0; }
+.marca-textos { display: flex; flex-direction: column; gap: 4px; white-space: nowrap; }
+.slogan { font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--texto-suave); }
+
+.botao-recolher {
+  width: 32px; height: 32px; flex-shrink: 0;
+  border: 1.5px solid #ECE9F5; border-radius: 10px;
+  background: #FFFFFF; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--texto-suave);
+  transition: background 0.15s, color 0.15s, transform 0.22s;
+}
+.botao-recolher svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.botao-recolher:hover { background: #EEEBFE; color: var(--violeta); }
+
+.menu-itens { display: flex; flex-direction: column; gap: 6px; }
+
+.item-menu {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--texto-suave);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+.item-menu svg {
+  width: 20px; height: 20px; flex-shrink: 0;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+/* Passou o mouse: fica roxinho e cresce um pouco */
+.item-menu:hover { background: #F1EEFF; color: var(--violeta); transform: scale(1.03); }
+.item-menu.ativo { background: #E9E4FF; color: var(--violeta); }
+
+/* Rodapé: cartão do usuário + Sair */
+.menu-rodape { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+
+.cartao-usuario {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--fundo);
+  border: 1px solid #ECE9F5;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.cartao-usuario:hover { background: #F1EEFF; border-color: #DCD3FF; }
+.avatar {
+  width: 40px; height: 40px; flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; color: #FFFFFF;
+  background: linear-gradient(135deg, var(--violeta), var(--violeta-claro));
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #DCD3FF;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar.grande { width: 76px; height: 76px; font-size: 30px; }
+.dados-usuario { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ola { font-size: 11px; font-weight: 600; color: var(--texto-suave); }
+.nome-usuario { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.email-conta { margin: 2px 0 0; font-size: 12px; color: var(--texto-suave); overflow-wrap: anywhere; }
+
+.botao-sair {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%;
+  padding: 11px;
+  border: 1.5px solid var(--violeta);
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: var(--violeta);
+  font: inherit; font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+.botao-sair svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.botao-sair:hover { background: var(--violeta); color: #FFFFFF; transform: scale(1.03); }
+
+/* ===== Conteúdo da direita ===== */
+.conteudo-app { margin-left: 272px; padding: 48px 48px 64px; transition: margin-left 0.22s ease; }
+
+.sobretitulo {
+  margin: 0 0 6px;
+  font-size: 12px; font-weight: 600;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--violeta);
+}
+.conteudo-app h1 { font-size: 36px; font-weight: 800; letter-spacing: -0.03em; margin: 0 0 10px; }
+.nota { color: var(--texto-suave); margin: 0 0 28px; max-width: 60ch; line-height: 1.6; }
+.em-breve {
+  border: 2px dashed #DDD9EC;
+  border-radius: 20px;
+  padding: 56px 24px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--violeta-claro);
+  background: #FFFFFF;
+}
+
+/* Seletor Gasto / Entrada */
+.seletor-tipo {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 16px;
+  background: #FFFFFF;
+  border: 1px solid #ECE9F5;
+  border-radius: 999px;
+}
+.tipo {
+  min-width: 120px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit; font-weight: 600;
+  color: var(--texto-suave);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.tipo:hover { color: var(--texto); }
+.tipo.ativo[data-tipo="gasto"] { background: #FFE4EA; color: #BE123C; }
+.tipo.ativo[data-tipo="entrada"] { background: #DDF5F1; color: #0A7468; }
+
+/* ===== Menu recolhido (computador) ===== */
+body.menu-recolhido .menu { width: 80px; }
+body.menu-recolhido .conteudo-app { margin-left: 80px; }
+body.menu-recolhido .botao-recolher { transform: rotate(180deg); }
+
+/* Recolhido e sem "espiar": esconde os textos e o botão */
+body.menu-recolhido .menu:not(.espiando) .rotulo,
+body.menu-recolhido .menu:not(.espiando) .botao-recolher { display: none; }
+body.menu-recolhido .menu:not(.espiando) .marca-menu { padding-left: 4px; }
+body.menu-recolhido .menu:not(.espiando) .cartao-usuario { padding: 6px; justify-content: center; background: transparent; border-color: transparent; }
+
+/* Recolhido e "espiando" (mouse parado em cima): abre por cima do conteúdo */
+body.menu-recolhido .menu.espiando { width: 272px; box-shadow: 12px 0 40px rgba(30, 27, 58, 0.12); }
+
+/* ===== Janela do perfil (nome e foto) ===== */
+.janela {
+  width: min(420px, calc(100% - 32px));
+  border: none;
+  border-radius: 24px;
+  padding: 32px 28px;
+  color: var(--texto);
+  box-shadow: 0 30px 80px rgba(30, 27, 58, 0.25);
+}
+.janela::backdrop { background: rgba(30, 27, 58, 0.45); }
+.janela h2 { margin: 0 0 6px; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.janela .nota { margin: 0 0 20px; }
+.foto-escolha { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.foto-acoes { display: flex; flex-direction: column; gap: 6px; }
+.botao-foto {
+  margin: 0;
+  padding: 9px 16px;
+  border: 1.5px solid var(--violeta);
+  border-radius: 999px;
+  color: var(--violeta);
+  font-size: 14px; font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.botao-foto:hover { background: var(--violeta); color: #FFFFFF; }
+.dica { font-size: 12px; color: var(--texto-suave); }
+.janela-acoes { display: flex; justify-content: flex-end; gap: 10px; }
+.janela-acoes .botao { margin-top: 0; padding: 12px 22px; border-radius: 999px; }
+.janela-acoes .botao.secundario { padding: 12px 22px; }
+.janela .mensagem { margin: 12px 0 4px; }
+
+/* Barra de cima e fundo escuro: escondidos no computador */
+.topo-celular, .fundo-menu { display: none; }
+
+/* ---------- Celular (telas até 800px) ---------- */
+@media (max-width: 800px) {
+  .topo-celular {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #FFFFFF;
+    border-bottom: 1px solid #ECE9F5;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  .botao-menu { width: 44px; height: 44px; border: none; background: transparent; border-radius: 12px; cursor: pointer; }
+  .botao-menu:hover { background: #F1EEFF; }
+  .botao-menu svg { width: 24px; height: 24px; fill: none; stroke: var(--texto); stroke-width: 2; stroke-linecap: round; }
+
+  /* O menu vira uma gaveta que entra pela esquerda */
+  .menu, body.menu-recolhido .menu, body.menu-recolhido .menu.espiando {
+    width: 280px;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+  }
+  /* "body.menu-recolhido .menu.aberto" garante que abre mesmo se o menu
+     estava recolhido no computador (a escolha fica guardada no navegador) */
+  .menu.aberto, body.menu-recolhido .menu.aberto { transform: translateX(0); box-shadow: 12px 0 40px rgba(30, 27, 58, 0.2); }
+
+  /* No celular não existe "recolhido": sempre mostra os textos */
+  .botao-recolher { display: none; }
+  body.menu-recolhido .menu:not(.espiando) .rotulo { display: initial; }
+  body.menu-recolhido .menu:not(.espiando) .marca-textos,
+  body.menu-recolhido .menu:not(.espiando) .dados-usuario { display: flex; }
+  body.menu-recolhido .menu:not(.espiando) .cartao-usuario { padding: 10px; justify-content: flex-start; background: var(--fundo); border-color: #ECE9F5; }
+
+  .fundo-menu { position: fixed; inset: 0; background: rgba(30, 27, 58, 0.4); z-index: 10; }
+  .fundo-menu.visivel { display: block; }
+
+  .conteudo-app, body.menu-recolhido .conteudo-app { margin-left: 0; padding: 28px 18px 48px; }
+  .conteudo-app h1 { font-size: 30px; }
+}
+
+/* Quem pediu menos movimento no sistema não vê animações */
+@media (prefers-reduced-motion: reduce) {
+  .menu, .conteudo-app, .item-menu, .botao-sair, .botao-recolher, .cartao-usuario, .botao-foto { transition: none; }
+  .item-menu:hover, .botao-sair:hover { transform: none; }
+}
