@@ -96,6 +96,8 @@ async function protegerPagina() {
 
   usuario = data.session.user;
   mostrarPerfil();
+  // Entrou sem cadastro? Mostra a faixa do modo demonstração
+  document.getElementById("faixa-demo").hidden = !usuario.is_anonymous;
   document.body.classList.remove("carregando");
   carregarUltimos();
   carregarFixos();
@@ -2346,8 +2348,21 @@ fundoMenu.addEventListener("click", fecharMenu);
 
 // --- 7) Botão Sair ---
 botaoSair.addEventListener("click", async () => {
+  // Na demonstração, sair apaga o acesso aos dados de exemplo: avisa antes
+  if (usuario && usuario.is_anonymous) {
+    const sim = await confirmar("Sair da demonstração?", "Os dados de exemplo somem e não dá pra voltar pra eles. Se quiser, crie sua conta de verdade depois.", "Sair");
+    if (!sim) return;
+  }
   await supabaseClient.auth.signOut();
   window.location.href = "index.html";
+});
+
+// "Criar minha conta" (na faixa da demonstração): sai e abre o cadastro
+document.getElementById("botao-criar-conta").addEventListener("click", async () => {
+  const sim = await confirmar("Criar sua conta?", "Você sai da demonstração (os dados de exemplo somem) e vai pra tela de cadastro, começando do zero.", "Criar conta");
+  if (!sim) return;
+  await supabaseClient.auth.signOut();
+  window.location.href = "index.html#criar";
 });
 
 // --- 8) Começa tudo: confere o login e carrega os dados ---

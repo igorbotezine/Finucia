@@ -866,3 +866,38 @@ body.menu-recolhido .menu.espiando { width: 272px; box-shadow: 12px 0 40px rgba(
 @media (prefers-reduced-motion: reduce) {
   .msg.pensando .bolha::after { animation: none; width: auto; }
 }
+/* ===== Modo demonstração (cole no FINAL do style.css) ===== */
+.botao-visitante {
+  font: inherit; font-weight: 600;
+  padding: 13px;
+  border: 1.5px dashed var(--violeta-claro);
+  border-radius: 12px;
+  background: #F7F5FF;
+  color: var(--violeta);
+  cursor: pointer;
+}
+.botao-visitante:hover { background: #EEEBFE; border-style: solid; }
+.botao-visitante:disabled { opacity: 0.6; cursor: wait; }
+.dica-visitante { margin: -14px 0 0; font-size: 12px; color: var(--texto-suave); text-align: center; }
+.faixa-demo {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin: -16px 0 24px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #FFF7E6;
+  border: 1px solid #FCD9A0;
+  color: #7A4B00;
+}
+.faixa-demo[hidden] { display: none; }
+.faixa-demo p { margin: 0; font-size: 14px; }
+.botao-criar-conta {
+  padding: 8px 16px;
+  border: none; border-radius: 999px;
+  background: var(--violeta); color: #FFFFFF;
+  font: inherit; font-size: 14px; font-weight: 600;
+  cursor: pointer; white-space: nowrap;
+}
+.botao-criar-conta:hover { background: var(--violeta-escuro); }
+@media (max-width: 800px) {
+  .faixa-demo { margin: -8px 0 20px; }
+}

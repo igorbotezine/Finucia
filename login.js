@@ -35,6 +35,9 @@ function trocarModo(novoModo) {
 abaEntrar.addEventListener("click", () => trocarModo("entrar"));
 abaCriar.addEventListener("click", () => trocarModo("criar"));
 
+// Se o endereço terminar com #criar (vem do botão "Criar minha conta" da demonstração), abre a aba Criar conta
+if (window.location.hash === "#criar") trocarModo("criar");
+
 // --- 4) Mostrar mensagem na tela ---
 // tipo: "erro" (vermelho-rosado) ou "sucesso" (verde-água)
 function mostrarMensagem(texto, tipo) {
@@ -124,4 +127,41 @@ botaoGoogle.addEventListener("click", async () => {
     mostrarMensagem("Não foi possível entrar com o Google: " + error.message, "erro");
     botaoGoogle.disabled = false;
   }
+});
+
+// --- 8) Conhecer sem cadastro (modo demonstração) ---
+// O Supabase cria uma conta "anônima" (sem e-mail nem senha) só pra esta visita.
+// Depois a função criar_demo() enche essa conta com dados de exemplo.
+const botaoVisitante = document.getElementById("botao-visitante");
+
+botaoVisitante.addEventListener("click", async () => {
+  botaoVisitante.disabled = true;
+  botaoVisitante.textContent = "Preparando a demonstração...";
+  mostrarMensagem("", "");
+
+  const { error } = await supabaseClient.auth.signInAnonymously({
+    options: { data: { nome: "Visitante" } }, // o nome que aparece no "Olá,"
+  });
+
+  if (error) {
+    const msg = error.message.toLowerCase();
+    let texto = "Não deu pra abrir a demonstração: " + error.message;
+    if (msg.includes("disabled")) texto = "O modo demonstração ainda não está ligado.";
+    if (error.status === 429 || msg.includes("rate limit")) texto = "Muita gente entrou na demonstração daqui agora. Tenta de novo daqui a pouco.";
+    mostrarMensagem(texto, "erro");
+    botaoVisitante.disabled = false;
+    botaoVisitante.textContent = "Conhecer sem cadastro";
+    return;
+  }
+
+  // rpc = chama a função criar_demo() no banco, que coloca os dados de exemplo
+  const { error: erroDemo } = await supabaseClient.rpc("criar_demo");
+  if (erroDemo) {
+    mostrarMensagem("A demonstração abriu, mas os dados de exemplo não carregaram: " + erroDemo.message, "erro");
+    botaoVisitante.disabled = false;
+    botaoVisitante.textContent = "Conhecer sem cadastro";
+    return;
+  }
+
+  window.location.href = "painel.html";
 });
