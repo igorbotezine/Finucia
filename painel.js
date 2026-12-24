@@ -2163,6 +2163,121 @@ document.getElementById("ir-extrato").addEventListener("click", () => {
   carregarExtrato();
 });
 
+// --- 4h) Fala com a Finu: o chat com a IA ---
+const mensagensFinu = document.getElementById("mensagens-finu");
+const formFinu = document.getElementById("form-finu");
+const campoFinu = document.getElementById("campo-finu");
+const botaoEnviarFinu = document.getElementById("botao-enviar-finu");
+const contadorFinu = document.getElementById("contador-finu");
+const sugestoesFinu = document.getElementById("sugestoes-finu");
+const LIMITE_FINU = 10;
+let historicoFinu = [];   // a conversa, pra Finu lembrar do que já falou
+let finuIniciada = false;
+let finuOcupada = false;
+
+// Coloca um balão na conversa. quem = "finu" ou "usuario"
+function balao(quem, texto, extraClasse) {
+  const linha = document.createElement("div");
+  linha.className = "msg " + quem + (extraClasse ? " " + extraClasse : "");
+  if (quem === "finu") {
+    const avatar = document.querySelector(".marca-menu .raposa").cloneNode(true);
+    avatar.classList.add("avatar-finu");
+    linha.appendChild(avatar);
+  }
+  const bolha = document.createElement("div");
+  bolha.className = "bolha";
+  bolha.textContent = texto; // textContent: o texto da IA nunca vira código na página
+  linha.appendChild(bolha);
+  mensagensFinu.appendChild(linha);
+  mensagensFinu.scrollTop = mensagensFinu.scrollHeight;
+  return linha;
+}
+
+// Mostra "7 de 10 perguntas hoje" (lê o contador no banco)
+async function atualizarContadorFinu(restantes) {
+  if (restantes === undefined) {
+    const { data } = await supabaseClient.from("finu_uso").select("perguntas").eq("dia", hojeISO()).maybeSingle();
+    restantes = LIMITE_FINU - (data ? data.perguntas : 0);
+  }
+  restantes = Math.max(0, restantes);
+  contadorFinu.textContent = restantes + " de " + LIMITE_FINU + " perguntas hoje";
+  contadorFinu.classList.toggle("acabou", restantes === 0);
+}
+
+// Primeira vez que abre a tela: a Finu dá oi
+function iniciarFinu() {
+  if (finuIniciada) return;
+  finuIniciada = true;
+  const nome = lerPerfil(usuario).nome;
+  balao("finu", "Oi" + (nome ? ", " + nome.split(" ")[0] : "") + "! Eu sou a Finu 🦊 Olho os seus gastos e te ajudo a entender pra onde o dinheiro tá indo. Pode perguntar, ou toca numa sugestão aqui embaixo.");
+  atualizarContadorFinu();
+}
+document.querySelector('.item-menu[data-tela="ia"]').addEventListener("click", iniciarFinu);
+
+async function perguntarFinu(pergunta) {
+  pergunta = pergunta.trim();
+  if (!pergunta || finuOcupada) return;
+  finuOcupada = true;
+  botaoEnviarFinu.disabled = true;
+  sugestoesFinu.hidden = true;
+  campoFinu.value = "";
+  ajustarAlturaCampo();
+
+  balao("usuario", pergunta);
+  const pensando = balao("finu", "Finu tá pensando", "pensando");
+
+  // functions.invoke chama a função "finu" no Supabase, já com o login da pessoa
+  const { data, error } = await supabaseClient.functions.invoke("Finu", { // o nome igualzinho ao da função no Supabase (F maiúsculo)
+    body: { pergunta: pergunta, historico: historicoFinu.slice(-6) },
+  });
+  pensando.remove();
+
+  if (error) {
+    // Quando a função responde com erro, a mensagem dela vem dentro de error.context
+    let texto = "Não consegui falar com a Finu agora. Confere sua internet e tenta de novo.";
+    let restantes;
+    try {
+      const corpo = await error.context.json();
+      if (corpo.erro) texto = corpo.erro;
+      restantes = corpo.restantes;
+    } catch (e) { /* sem detalhe: fica a mensagem padrão */ }
+    balao("finu", texto, "erro");
+    if (restantes !== undefined) atualizarContadorFinu(restantes);
+  } else {
+    balao("finu", data.resposta);
+    historicoFinu.push({ papel: "usuario", texto: pergunta }, { papel: "finu", texto: data.resposta });
+    atualizarContadorFinu(data.restantes);
+  }
+
+  finuOcupada = false;
+  botaoEnviarFinu.disabled = false;
+  campoFinu.focus();
+}
+
+formFinu.addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  perguntarFinu(campoFinu.value);
+});
+
+// Enter envia; Shift+Enter pula linha
+campoFinu.addEventListener("keydown", (evento) => {
+  if (evento.key === "Enter" && !evento.shiftKey) {
+    evento.preventDefault();
+    perguntarFinu(campoFinu.value);
+  }
+});
+
+// A caixa de texto cresce conforme a pessoa escreve (até um limite)
+function ajustarAlturaCampo() {
+  campoFinu.style.height = "auto";
+  campoFinu.style.height = Math.min(campoFinu.scrollHeight, 140) + "px";
+}
+campoFinu.addEventListener("input", ajustarAlturaCampo);
+
+document.querySelectorAll(".sugestao").forEach((botao) => {
+  botao.addEventListener("click", () => perguntarFinu(botao.textContent));
+});
+
 // --- 5) Recolher / fixar o menu (computador) ---
 // Recolhido: fica só a faixa com os ícones.
 // Mouse parado em cima por um instante: o menu "espia" (abre por cima).

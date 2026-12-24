@@ -366,9 +366,32 @@
 
     <section class="tela" data-tela="ia" hidden>
       <p class="sobretitulo">Assistente</p>
-      <h1>Fala com a Finu</h1>
-      <p class="nota">A Finu é a nossa raposinha esperta. Aqui ela vai analisar seus gastos e dar dicas para economizar.</p>
-      <div class="em-breve">Em breve</div>
+      <div class="topo-finu">
+        <h1>Fala com a Finu</h1>
+        <span id="contador-finu" class="contador-finu">10 de 10 perguntas hoje</span>
+      </div>
+
+      <div class="chat-finu">
+        <!-- As mensagens aparecem aqui (a primeira, de boas-vindas, é montada pelo JavaScript) -->
+        <div id="mensagens-finu" class="mensagens-finu" aria-live="polite"></div>
+
+        <!-- Sugestões de pergunta: um clique e já pergunta -->
+        <div id="sugestoes-finu" class="sugestoes-finu">
+          <button type="button" class="sugestao">Onde eu tô gastando mais?</button>
+          <button type="button" class="sugestao">Como tá meu mês?</button>
+          <button type="button" class="sugestao">Onde dá pra economizar?</button>
+          <button type="button" class="sugestao">Vou chegar no salário com dinheiro?</button>
+        </div>
+
+        <form id="form-finu" class="form-finu">
+          <label for="campo-finu" class="so-leitor">Sua pergunta pra Finu</label>
+          <textarea id="campo-finu" rows="1" maxlength="500" placeholder="Pergunta pra Finu..."></textarea>
+          <button type="submit" id="botao-enviar-finu" class="botao-enviar" aria-label="Enviar pergunta">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z"/></svg>
+          </button>
+        </form>
+        <p class="aviso-finu">A Finu usa a IA do Google (Gemini) e pode errar. No plano grátis, o Google pode usar as conversas pra melhorar os produtos dele. Não mande senhas nem números de cartão.</p>
+      </div>
     </section>
 
   </main>

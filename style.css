@@ -808,3 +808,61 @@ body.menu-recolhido .menu.espiando { width: 272px; box-shadow: 12px 0 40px rgba(
 .tendencia.subiu { background: #DDF5F1; color: #0A7468; }
 .tendencia.desceu { background: #FFE4EA; color: #BE123C; }
 .cartao-resumo.resultado small { font-size: 12px; opacity: 0.85; }
+/* ===== Fala com a Finu: o chat (cole no FINAL do style.css) ===== */
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.topo-finu { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.topo-finu h1 { margin: 0; }
+.contador-finu { padding: 6px 14px; border-radius: 999px; background: #E9E4FF; color: var(--violeta-escuro); font-size: 13px; font-weight: 600; }
+.contador-finu.acabou { background: #FFE4EA; color: #BE123C; }
+.chat-finu {
+  display: flex; flex-direction: column; gap: 12px;
+  max-width: 820px;
+  background: #FFFFFF;
+  border: 1px solid #ECE9F5;
+  border-radius: 24px;
+  padding: 20px;
+  box-shadow: 0 4px 16px rgba(30, 27, 58, 0.04);
+}
+.mensagens-finu { display: flex; flex-direction: column; gap: 14px; min-height: 260px; max-height: 58vh; overflow-y: auto; padding: 4px; }
+.msg { display: flex; align-items: flex-end; gap: 10px; max-width: 85%; }
+.msg .bolha { padding: 12px 16px; border-radius: 18px; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.finu .bolha { background: #F1EEFF; color: var(--texto); border-bottom-left-radius: 6px; }
+.msg.usuario { align-self: flex-end; }
+.msg.usuario .bolha { background: linear-gradient(135deg, var(--violeta-escuro), var(--violeta)); color: #FFFFFF; border-bottom-right-radius: 6px; }
+.msg.erro .bolha { background: #FFE4EA; color: #9F1239; }
+.avatar-finu { width: 32px; height: 32px; flex-shrink: 0; }
+.msg.pensando .bolha { color: var(--texto-suave); font-style: italic; }
+.msg.pensando .bolha::after { content: "..."; display: inline-block; width: 1.2em; animation: pontinhos 1.2s steps(4) infinite; overflow: hidden; vertical-align: bottom; }
+@keyframes pontinhos { from { width: 0; } to { width: 1.2em; } }
+.sugestoes-finu { display: flex; flex-wrap: wrap; gap: 8px; }
+.sugestoes-finu[hidden] { display: none; }
+.sugestao {
+  padding: 8px 14px;
+  border: 1.5px solid #DCD3FF; border-radius: 999px;
+  background: #FFFFFF; color: var(--violeta);
+  font: inherit; font-size: 14px; font-weight: 600;
+  cursor: pointer;
+}
+.sugestao:hover { background: #F1EEFF; border-color: var(--violeta); }
+.form-finu { display: flex; flex-direction: row; align-items: flex-end; gap: 10px; border: 1.5px solid #DDD9EC; border-radius: 20px; padding: 8px 8px 8px 16px; }
+.form-finu:focus-within { border-color: var(--violeta); }
+.form-finu textarea { flex: 1; min-width: 0; border: none; outline: none; resize: none; font: inherit; font-size: 15px; padding: 8px 0; line-height: 1.4; max-height: 140px; }
+.botao-enviar {
+  width: 44px; height: 44px; flex-shrink: 0;
+  border: none; border-radius: 50%;
+  background: var(--violeta); color: #FFFFFF;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+}
+.botao-enviar:hover { background: var(--violeta-escuro); }
+.botao-enviar:disabled { opacity: 0.5; cursor: wait; }
+.botao-enviar svg { width: 20px; height: 20px; fill: currentColor; }
+.aviso-finu { margin: 0; font-size: 12px; color: var(--texto-suave); line-height: 1.5; }
+@media (max-width: 800px) {
+  .chat-finu { padding: 14px; border-radius: 20px; }
+  .msg { max-width: 92%; }
+  .mensagens-finu { max-height: 55vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg.pensando .bolha::after { animation: none; width: auto; }
+}
