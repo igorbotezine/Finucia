@@ -121,6 +121,20 @@
         </div>
       </div>
 
+      <!-- Parcelas que ainda vão vencer (a pagar) e chegar (a receber) -->
+      <div class="grade-resumo">
+        <div class="cartao-resumo parcelas pagar">
+          <span>Parcelas a pagar</span>
+          <strong id="total-a-pagar">R$ 0,00</strong>
+          <small id="detalhe-a-pagar">Nenhuma parcela pela frente</small>
+        </div>
+        <div class="cartao-resumo parcelas receber">
+          <span>Parcelas a receber</span>
+          <strong id="total-a-receber">R$ 0,00</strong>
+          <small id="detalhe-a-receber">Nenhuma parcela pela frente</small>
+        </div>
+      </div>
+
       <div class="grade-adicionar">
         <!-- Salário menos gastos fixos -->
         <div class="cartao-form">
@@ -167,11 +181,15 @@
             <input type="text" id="campo-valor" inputmode="decimal" placeholder="0,00" autocomplete="off" required>
           </div>
 
-          <!-- Compra parcelada: só aparece no gasto -->
+          <!-- À vista ou parcelado (vale pra gasto e pra entrada) -->
           <div id="bloco-parcelas" class="bloco-parcelas">
-            <label class="marcar"><input type="checkbox" id="campo-parcelado"> Compra parcelada</label>
+            <span class="rotulo-campo">Como foi?</span>
+            <div class="seletor-forma" role="group" aria-label="À vista ou parcelado">
+              <button type="button" class="forma ativo" data-forma="vista" aria-pressed="true">À vista</button>
+              <button type="button" class="forma" data-forma="parcelado" aria-pressed="false">Parcelado</button>
+            </div>
             <div id="campos-parcelas" class="campos-parcelas" hidden>
-              <label for="campo-parcelas">Em quantas vezes?</label>
+              <label for="campo-parcelas" id="rotulo-parcelas">Em quantas vezes?</label>
               <input type="number" id="campo-parcelas" min="2" max="48" value="2">
               <p id="previa-parcelas" class="dica"></p>
             </div>

@@ -301,8 +301,9 @@ function lerValor(texto) {
 
 // Salvar o lançamento no Supabase
 // ---- Compra parcelada ----
-const blocoParcelas = document.getElementById("bloco-parcelas");
-const campoParcelado = document.getElementById("campo-parcelado");
+const botoesForma = document.querySelectorAll(".forma");
+const rotuloParcelas = document.getElementById("rotulo-parcelas");
+let formaAtual = "vista"; // "vista" ou "parcelado"
 const camposParcelas = document.getElementById("campos-parcelas");
 const campoParcelas = document.getElementById("campo-parcelas");
 const previaParcelas = document.getElementById("previa-parcelas");
@@ -310,7 +311,7 @@ const rotuloValor = document.getElementById("rotulo-valor");
 
 // Quantas vezes a pessoa escolheu (0 = não é parcelado)
 function numeroParcelas() {
-  if (tipoAtual !== "gasto" || !campoParcelado.checked) return 0;
+  if (formaAtual !== "parcelado") return 0;
   const n = Number(campoParcelas.value);
   return Number.isInteger(n) && n >= 2 && n <= 48 ? n : -1; // -1 = número inválido
 }
@@ -344,9 +345,16 @@ function novoId() {
 }
 
 function atualizarParcelas() {
-  blocoParcelas.hidden = tipoAtual !== "gasto";
-  camposParcelas.hidden = !campoParcelado.checked;
-  rotuloValor.textContent = numeroParcelas() ? "Valor total da compra" : "Valor";
+  const parcelado = formaAtual === "parcelado";
+  botoesForma.forEach((b) => {
+    const ativo = b.dataset.forma === formaAtual;
+    b.classList.toggle("ativo", ativo);
+    b.setAttribute("aria-pressed", ativo ? "true" : "false");
+  });
+  camposParcelas.hidden = !parcelado;
+  rotuloValor.textContent = parcelado ? "Valor total" : "Valor";
+  rotuloParcelas.textContent = tipoAtual === "gasto" ? "Em quantas vezes você vai pagar?" : "Em quantas vezes você vai receber?";
+
   const n = numeroParcelas();
   const total = lerValor(campoValor.value);
   if (n > 0 && total > 0 && Math.round(total * 100) >= n) {
@@ -358,7 +366,13 @@ function atualizarParcelas() {
     previaParcelas.textContent = n === -1 ? "Escolha de 2 a 48 vezes." : "";
   }
 }
-campoParcelado.addEventListener("change", atualizarParcelas);
+botoesForma.forEach((botao) => {
+  botao.addEventListener("click", () => {
+    formaAtual = botao.dataset.forma;
+    atualizarParcelas();
+    if (formaAtual === "parcelado") campoParcelas.focus();
+  });
+});
 campoParcelas.addEventListener("input", atualizarParcelas);
 campoValor.addEventListener("input", atualizarParcelas);
 
@@ -390,7 +404,7 @@ formLancamento.addEventListener("submit", async (evento) => {
     const grupo = novoId();
     const nome = (descricao || categoria).slice(0, 110);
     linhas = dividirEmParcelas(valor, n).map((parte, i) => ({
-      tipo: "gasto",
+      tipo: tipoAtual, // gasto parcelado (a pagar) ou entrada parcelada (a receber)
       valor: parte,
       categoria: categoria,
       descricao: nome + " (" + (i + 1) + "/" + n + ")",
@@ -426,14 +440,14 @@ formLancamento.addEventListener("submit", async (evento) => {
   }
 
   mensagemLancamento.textContent = n > 0
-    ? "Compra de " + formatoReal.format(valor) + " em " + n + "x salva! Cada parcela entra no saldo no dia dela."
+    ? (tipoAtual === "gasto" ? "Gasto" : "Entrada") + " de " + formatoReal.format(valor) + " em " + n + "x salvo! Cada parcela entra no saldo no dia dela."
     : (tipoAtual === "gasto" ? "Gasto" : "Entrada") + " de " + formatoReal.format(valor) + " salvo!";
   mensagemLancamento.className = "mensagem sucesso";
 
   // Limpa pra o próximo registro
   campoValor.value = "";
   campoDescricao.value = "";
-  campoParcelado.checked = false;
+  formaAtual = "vista";
   campoParcelas.value = 2;
   atualizarParcelas();
   campoValor.focus();
@@ -594,7 +608,7 @@ botaoApagarLancamento.addEventListener("click", async () => {
 });
 
 botaoApagarGrupo.addEventListener("click", async () => {
-  if (!confirm("Apagar as " + editando.total_parcelas + " parcelas desta compra? Não dá pra desfazer.")) return;
+  if (!confirm("Apagar as " + editando.total_parcelas + " parcelas deste lançamento? Não dá pra desfazer.")) return;
   const { error } = await supabaseClient.from("lancamentos").delete().eq("grupo_parcela", editando.grupo_parcela);
   if (error) {
     mensagemEditar.textContent = "Não deu pra apagar: " + error.message;
@@ -806,6 +820,35 @@ async function atualizarInicio() {
 
   desenharContaMes(m);
   desenharFixosDoMes(m, fixosPagos);
+  await desenharParcelasFuturas();
+}
+
+// Cartões "Parcelas a pagar" e "Parcelas a receber": o que ainda vem pela frente
+async function desenharParcelasFuturas() {
+  const { data: futuras } = await supabaseClient
+    .from("lancamentos")
+    .select("tipo, valor, data, grupo_parcela")
+    .not("grupo_parcela", "is", null) // só o que é parcelado
+    .gt("data", hojeISO())            // gt = depois de hoje
+    .order("data", { ascending: true });
+
+  ["gasto", "entrada"].forEach((tipo) => {
+    const lista = (futuras || []).filter((p) => p.tipo === tipo);
+    const total = lista.reduce((soma, p) => soma + Number(p.valor), 0);
+    const grupos = new Set(lista.map((p) => p.grupo_parcela)).size;
+    const sufixo = tipo === "gasto" ? "pagar" : "receber";
+
+    document.getElementById("total-a-" + sufixo).textContent = formatoReal.format(total);
+    const detalhe = document.getElementById("detalhe-a-" + sufixo);
+    if (lista.length === 0) {
+      detalhe.textContent = "Nenhuma parcela pela frente";
+      return;
+    }
+    const [ano, mes, dia] = lista[0].data.split("-");
+    detalhe.textContent = lista.length + (lista.length === 1 ? " parcela" : " parcelas")
+      + (grupos > 1 ? " de " + grupos + " lançamentos" : "")
+      + " · próxima em " + dia + "/" + mes + "/" + ano;
+  });
 }
 
 // "Renda − fixos = sobra", com uma barrinha
