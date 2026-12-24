@@ -931,3 +931,20 @@ body.menu-recolhido .menu.espiando { width: 272px; box-shadow: 12px 0 40px rgba(
   .resumo-privacidade { grid-template-columns: minmax(0, 1fr); }
   .conteudo-privacidade h1 { font-size: 28px; }
 }
+/* ===== Botão Instalar app (cole no FINAL do style.css) ===== */
+.botao-instalar {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%;
+  padding: 11px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--violeta-escuro), var(--violeta));
+  color: #FFFFFF;
+  font: inherit; font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.botao-instalar[hidden] { display: none; }
+.botao-instalar:hover { filter: brightness(1.08); }
+.botao-instalar svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.menu-recolhido .menu:not(.espiando) .botao-instalar { padding: 11px 0; }

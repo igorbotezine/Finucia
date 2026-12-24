@@ -7,6 +7,11 @@
 
   <!-- Ícone da aba (a raposinha) -->
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <!-- App instalável (PWA): o "RG do app", ícone do iPhone e cor da barra -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icone-192.png">
+  <meta name="theme-color" content="#5B3DF5">
+  <meta name="apple-mobile-web-app-title" content="Finúcia">
   <!-- Fonte Sora, a mesma da logo -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
@@ -44,7 +49,7 @@
       <input type="email" id="email" placeholder="voce@email.com" required>
 
       <label for="senha">Senha</label>
-      <input type="password" id="senha" placeholder="Mínimo de 6 caracteres" minlength="6" required>
+      <input type="password" id="senha" placeholder="Mínimo de 8 caracteres" minlength="8" required>
 
       <button type="submit" id="botao-enviar" class="botao">Entrar</button>
     </form>
@@ -81,7 +86,7 @@
   </main>
 
   <!-- 1) Biblioteca do Supabase (vem da internet) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
   <!-- 2) Nossa configuração (endereço + chave) -->
   <script src="config.js"></script>
   <!-- 3) A lógica da tela de login -->

@@ -56,7 +56,7 @@ function traduzirErro(erro) {
   if (msg.includes("invalid login credentials")) return "E-mail ou senha incorretos.";
   if (msg.includes("email not confirmed")) return "Confirme seu e-mail antes de entrar. Veja sua caixa de entrada.";
   if (msg.includes("already registered")) return "Esse e-mail já tem conta. Use a aba Entrar.";
-  if (msg.includes("password")) return "A senha precisa ter pelo menos 6 caracteres.";
+  if (msg.includes("password")) return "A senha precisa ter pelo menos 8 caracteres, com letras e números.";
   return "Algo deu errado: " + erro.message;
 }
 
@@ -170,3 +170,4 @@ botaoVisitante.addEventListener("click", async () => {
 
   window.location.href = "painel.html";
 });
+

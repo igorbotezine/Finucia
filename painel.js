@@ -143,12 +143,16 @@ janelaPerfil.addEventListener("cancel", (evento) => {
   if (primeiroAcesso) evento.preventDefault();
 });
 
+// Tipos de foto aceitos e a extensão de cada um
+const TIPOS_FOTO = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+
 // Quando escolhe uma foto: confere e mostra a prévia
 campoFoto.addEventListener("change", () => {
   const arquivo = campoFoto.files[0];
   if (!arquivo) return;
 
-  if (!arquivo.type.startsWith("image/")) {
+  // Só PNG, JPG ou WEBP (SVG fica de fora: ele pode carregar código escondido)
+  if (!TIPOS_FOTO[arquivo.type]) {
     mensagemPerfil.textContent = "Escolha um arquivo de imagem (PNG, JPG ou WEBP).";
     mensagemPerfil.className = "mensagem erro";
     campoFoto.value = "";
@@ -180,13 +184,14 @@ formPerfil.addEventListener("submit", async (evento) => {
 
   // 3a) Se escolheu foto, envia pro Storage do Supabase
   if (fotoEscolhida) {
-    const extensao = fotoEscolhida.name.split(".").pop().toLowerCase();
+    // A extensão vem do TIPO real do arquivo, não do nome (um "foto.html" não passa)
+    const extensao = TIPOS_FOTO[fotoEscolhida.type];
     // Cada pessoa tem a sua pasta, com o id dela. Nome novo a cada envio.
     const caminho = usuario.id + "/foto-" + Date.now() + "." + extensao;
 
     const { error: erroEnvio } = await supabaseClient.storage
       .from("avatares")
-      .upload(caminho, fotoEscolhida);
+      .upload(caminho, fotoEscolhida, { contentType: fotoEscolhida.type });
 
     if (erroEnvio) {
       mensagemPerfil.textContent = "Não deu pra enviar a foto: " + erroEnvio.message;
@@ -2204,7 +2209,7 @@ const campoFinu = document.getElementById("campo-finu");
 const botaoEnviarFinu = document.getElementById("botao-enviar-finu");
 const contadorFinu = document.getElementById("contador-finu");
 const sugestoesFinu = document.getElementById("sugestoes-finu");
-const LIMITE_FINU = 10;
+let LIMITE_FINU = 10; // visitante (modo demonstração) tem 3 por dia; quem tem conta, 10
 let historicoFinu = [];   // a conversa, pra Finu lembrar do que já falou
 let finuIniciada = false;
 let finuOcupada = false;
@@ -2242,6 +2247,7 @@ async function atualizarContadorFinu(restantes) {
 function iniciarFinu() {
   if (finuIniciada) return;
   finuIniciada = true;
+  if (usuario.is_anonymous) LIMITE_FINU = 3;
   const nome = lerPerfil(usuario).nome;
   balao("finu", "Oi" + (nome ? ", " + nome.split(" ")[0] : "") + "! Eu sou a Finu 🦊 Olho os seus gastos e te ajudo a entender pra onde o dinheiro tá indo. Pode perguntar, ou toca numa sugestão aqui embaixo.");
   atualizarContadorFinu();
@@ -2377,6 +2383,38 @@ function fecharMenu() {
 }
 botaoMenu.addEventListener("click", abrirMenu);
 fundoMenu.addEventListener("click", fecharMenu);
+
+// --- 6b) Instalar como app (PWA) ---
+const botaoInstalar = document.getElementById("botao-instalar");
+let pedidoInstalacao = null; // o "convite" de instalação que o navegador entrega
+
+// Já está aberto como app instalado? Então não mostra o botão
+const jaInstalado = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+// iPhone/iPad no navegador: lá não existe o convite, a instalação é pelo menu Compartilhar
+const ehIPhone = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+// Chrome/Edge/Android avisam quando o site pode ser instalado
+window.addEventListener("beforeinstallprompt", (evento) => {
+  evento.preventDefault();      // não deixa o navegador mostrar o aviso dele agora
+  pedidoInstalacao = evento;    // guarda pra usar quando a pessoa clicar no nosso botão
+  botaoInstalar.hidden = false;
+});
+
+if (ehIPhone && !jaInstalado) botaoInstalar.hidden = false;
+
+botaoInstalar.addEventListener("click", async () => {
+  if (pedidoInstalacao) {
+    pedidoInstalacao.prompt(); // abre a janelinha de instalar do navegador
+    const { outcome } = await pedidoInstalacao.userChoice;
+    if (outcome === "accepted") botaoInstalar.hidden = true;
+    pedidoInstalacao = null;
+  } else if (ehIPhone) {
+    await confirmar("Instalar no iPhone", "Toque no botão Compartilhar do navegador (o quadradinho com a setinha pra cima) e depois em \"Adicionar à Tela de Início\". A raposinha vai aparecer junto com os seus apps.", "Entendi", true);
+  }
+});
+
+// Instalou? Esconde o botão
+window.addEventListener("appinstalled", () => { botaoInstalar.hidden = true; });
 
 // --- 7) Botão Sair ---
 botaoSair.addEventListener("click", async () => {

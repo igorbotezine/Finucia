@@ -6,6 +6,11 @@
   <title>Finúcia — Painel</title>
   <!-- Ícone da aba (a raposinha) -->
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <!-- App instalável (PWA): o "RG do app", ícone do iPhone e cor da barra -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icone-192.png">
+  <meta name="theme-color" content="#5B3DF5">
+  <meta name="apple-mobile-web-app-title" content="Finúcia">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
@@ -85,6 +90,11 @@
           <span class="ola">Olá,</span>
           <span id="nome-usuario" class="nome-usuario"></span>
         </span>
+      </button>
+      <!-- Instalar como app (só aparece quando o navegador deixa) -->
+      <button type="button" id="botao-instalar" class="botao-instalar" title="Instalar app" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+        <span class="rotulo">Instalar app</span>
       </button>
       <button type="button" id="botao-sair" class="botao-sair" title="Sair">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>
@@ -566,7 +576,7 @@
     </form>
   </dialog>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
   <script src="config.js"></script>
   <script src="painel.js"></script>
 </body>
