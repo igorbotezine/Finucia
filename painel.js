@@ -67,14 +67,18 @@ function mostrarPerfil() {
 // Substitui o confirm() cinza do navegador. Devolve true (confirmou) ou false.
 // Uso: if (await confirmar("Título", "Explicação", "Apagar")) { ... }
 const janelaConfirmar = document.getElementById("janela-confirmar");
-function confirmar(titulo, texto, textoBotao) {
+function confirmar(titulo, texto, textoBotao, soAviso) {
   document.getElementById("titulo-confirmar").textContent = titulo;
   document.getElementById("texto-confirmar").textContent = texto;
   const botaoSim = document.getElementById("botao-sim-confirmar");
   botaoSim.textContent = textoBotao;
+  // soAviso = true: é só um aviso, então some o "Cancelar" e o botão fica roxo
+  document.getElementById("botao-nao-confirmar").hidden = Boolean(soAviso);
+  botaoSim.classList.toggle("vermelho", !soAviso);
   janelaConfirmar.returnValue = "";
   janelaConfirmar.showModal();
-  document.getElementById("botao-nao-confirmar").focus(); // o foco começa no "Cancelar", por segurança
+  // o foco começa no "Cancelar", por segurança (no aviso, no único botão)
+  (soAviso ? botaoSim : document.getElementById("botao-nao-confirmar")).focus();
 
   // Promise = "uma resposta que vem depois". Ela só termina quando a pessoa clicar.
   return new Promise((resolver) => {
@@ -216,6 +220,34 @@ formPerfil.addEventListener("submit", async (evento) => {
 
   // Depois do nome, a Finu pergunta o saldo (só se ainda não perguntou)
   if (!perfilFinanceiro) abrirJanelaSaldo(true);
+});
+
+// --- 3b) Apagar a conta (pra sempre) ---
+document.getElementById("botao-apagar-conta").addEventListener("click", async () => {
+  janelaPerfil.close();
+  const sim = await confirmar(
+    "Apagar sua conta?",
+    "Seus lançamentos, contas fixas, saldo, foto e a própria conta são apagados pra sempre. Não dá pra desfazer.",
+    "Apagar tudo"
+  );
+  if (!sim) return;
+
+  // 1) Apaga as fotos da pasta da pessoa no Storage
+  const { data: fotos } = await supabaseClient.storage.from("avatares").list(usuario.id);
+  if (fotos && fotos.length) {
+    await supabaseClient.storage.from("avatares").remove(fotos.map((f) => usuario.id + "/" + f.name));
+  }
+
+  // 2) Apaga os dados e a conta (função apagar_minha_conta no banco)
+  const { error } = await supabaseClient.rpc("apagar_minha_conta");
+  if (error) {
+    await confirmar("Não deu pra apagar", "Algo deu errado: " + error.message + ". Nada foi apagado da sua conta. Tenta de novo daqui a pouco.", "Entendi", true);
+    return;
+  }
+
+  // 3) Sai e volta pro login com a confirmação
+  await supabaseClient.auth.signOut().catch(() => {});
+  window.location.href = "index.html#conta-apagada";
 });
 
 // --- 4) Trocar de tela pelo menu ---

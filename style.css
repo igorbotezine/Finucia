@@ -901,3 +901,33 @@ body.menu-recolhido .menu.espiando { width: 272px; box-shadow: 12px 0 40px rgba(
 @media (max-width: 800px) {
   .faixa-demo { margin: -8px 0 20px; }
 }
+/* ===== Privacidade e apagar conta (cole no FINAL do style.css) ===== */
+.confianca { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; margin: 0; font-size: 13px; color: var(--texto-suave); text-align: center; }
+.confianca svg { width: 15px; height: 15px; fill: none; stroke: #0A7468; stroke-width: 2; stroke-linecap: round; flex-shrink: 0; }
+.confianca a, .rodape-perfil a { color: var(--violeta); font-weight: 600; }
+.rodape-perfil { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #F0EEF7; font-size: 13px; }
+.link-perigo { border: none; background: none; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: #BE123C; cursor: pointer; }
+.link-perigo:hover { text-decoration: underline; }
+.botao[hidden] { display: none; }
+
+.pagina-privacidade { min-height: 100vh; }
+.topo-privacidade { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 760px; margin: 0 auto; padding: 24px 20px 0; }
+.topo-privacidade .marca { text-decoration: none; color: var(--texto); justify-content: flex-start; }
+.voltar { color: var(--violeta); font-weight: 600; text-decoration: none; font-size: 14px; }
+.conteudo-privacidade { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; line-height: 1.7; }
+.conteudo-privacidade h1 { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; margin: 0 0 10px; line-height: 1.2; }
+.conteudo-privacidade h2 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; margin: 36px 0 8px; }
+.conteudo-privacidade p, .conteudo-privacidade li { color: #34304F; font-size: 15px; }
+.conteudo-privacidade ul { padding-left: 20px; }
+.conteudo-privacidade li { margin-bottom: 8px; }
+.conteudo-privacidade a { color: var(--violeta); font-weight: 600; }
+.lead { font-size: 17px !important; color: var(--texto-suave) !important; }
+.resumo-privacidade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 28px 0 8px; }
+.resumo-privacidade div { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 16px; background: #FFFFFF; border: 1px solid #ECE9F5; }
+.resumo-privacidade strong { font-size: 15px; }
+.resumo-privacidade span { font-size: 13px; line-height: 1.5; color: var(--texto-suave); }
+.atualizado { margin-top: 40px; font-size: 13px !important; color: var(--texto-suave) !important; }
+@media (max-width: 700px) {
+  .resumo-privacidade { grid-template-columns: minmax(0, 1fr); }
+  .conteudo-privacidade h1 { font-size: 28px; }
+}

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finúcia — Privacidade</title>
+  <!-- Ícone da aba (a raposinha) -->
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="pagina-privacidade">
+
+  <header class="topo-privacidade">
+    <a href="index.html" class="marca pequena" aria-label="Voltar para a Finúcia">
+      <svg class="raposa" viewBox="0 0 100 100" aria-hidden="true">
+        <polygon points="14,8 40,30 50,30 50,94 10,50" fill="#5B3DF5" stroke="#5B3DF5" stroke-linejoin="round" stroke-width="3"/>
+        <polygon points="50,30 60,30 86,8 90,50 50,94" fill="#9B86FF" stroke="#9B86FF" stroke-linejoin="round" stroke-width="3"/>
+        <polygon points="19,16 33,29 22,31" fill="#C9BDFF"/>
+        <polygon points="81,16 67,29 78,31" fill="#C9BDFF"/>
+        <circle cx="30" cy="63" r="3.4" fill="#1E1B3A"/>
+        <circle cx="70" cy="63" r="3.4" fill="#1E1B3A"/>
+        <polygon points="44,83 56,83 50,90" fill="#1E1B3A" stroke="#1E1B3A" stroke-linejoin="round" stroke-width="3"/>
+      </svg>
+      <span class="nome">Finúcia</span>
+    </a>
+    <a href="javascript:history.back()" class="voltar">← Voltar</a>
+  </header>
+
+  <main class="conteudo-privacidade">
+    <p class="sobretitulo">Privacidade</p>
+    <h1>Seus dados são só seus</h1>
+    <p class="lead">Aqui explicamos, sem juridiquês, o que a Finúcia guarda, quem consegue ver e como apagar tudo quando você quiser.</p>
+
+    <section class="resumo-privacidade">
+      <div><strong>🔒 Só você vê</strong><span>Cada pessoa só enxerga os próprios lançamentos. Isso é travado no banco de dados, não só no site.</span></div>
+      <div><strong>🚫 Nada de anúncio</strong><span>Não vendemos nem compartilhamos seus dados, e o site não tem propaganda.</span></div>
+      <div><strong>🗑️ Apague quando quiser</strong><span>Um botão apaga sua conta e tudo o que está nela, pra sempre.</span></div>
+    </section>
+
+    <h2>O que a Finúcia guarda</h2>
+    <ul>
+      <li><strong>Sua conta:</strong> o e-mail (a senha fica guardada pelo Supabase de forma criptografada, e ninguém consegue ler). Se você entrar com o Google, recebemos também o nome e a foto da sua conta Google.</li>
+      <li><strong>Seu perfil:</strong> o nome que você escolheu e a foto, se você enviar uma.</li>
+      <li><strong>Suas finanças:</strong> os gastos e entradas que você registra, as contas fixas, as parcelas, o saldo e a renda que você informou.</li>
+      <li><strong>Uso da Finu:</strong> só a quantidade de perguntas que você fez no dia, pra controlar o limite de 10. O texto das conversas não fica salvo.</li>
+    </ul>
+
+    <h2>Onde ficam guardados</h2>
+    <p>Os dados ficam no <strong>Supabase</strong>, um serviço de banco de dados, num servidor em São Paulo. O site em si fica hospedado na <strong>Vercel</strong>. Toda a comunicação entre seu navegador e esses serviços é criptografada (o cadeado na barra de endereço).</p>
+
+    <h2>Quem consegue ver</h2>
+    <p>Só você. Cada linha do banco tem um "dono", e regras de segurança do próprio banco (chamadas RLS) impedem que uma pessoa leia ou mexa nos dados de outra, mesmo que tente burlar o site. Como em qualquer sistema, quem administra o projeto tem acesso técnico ao banco, mas esse acesso não é usado pra olhar dados de ninguém.</p>
+
+    <h2>A Finu e o Google</h2>
+    <p>A Finu usa a inteligência artificial <strong>Gemini, do Google</strong>. Quando você faz uma pergunta, enviamos pra ela a sua pergunta e um <strong>resumo</strong> das suas finanças: seu primeiro nome, saldo, renda, totais e categorias dos últimos 3 meses, os lançamentos do mês atual, contas fixas e parcelas. Seu e-mail não vai junto.</p>
+    <p>A Finúcia usa o plano gratuito do Gemini, e nesse plano <strong>o Google pode usar o conteúdo enviado pra melhorar os produtos dele</strong>. Por isso: nunca escreva senhas, números de cartão ou documentos na conversa. Se preferir, é só não usar a Finu; o resto do app funciona igual.</p>
+
+    <h2>Extrato do banco</h2>
+    <p>Quando você importa um extrato (OFX ou CSV), o arquivo é lido <strong>no seu próprio navegador</strong>. Só os lançamentos que você marcar são salvos. O arquivo em si não é enviado nem guardado. A Finúcia não se conecta ao seu banco e nunca pede a senha dele.</p>
+
+    <h2>Cookies e armazenamento</h2>
+    <p>Não usamos cookies de propaganda nem rastreadores. O navegador guarda só o necessário: a sua sessão de login (pra você não precisar entrar toda hora) e se o menu está aberto ou recolhido. A fonte do site vem do Google Fonts e algumas bibliotecas vêm do jsDelivr, serviços que, como todo site, recebem o endereço de internet de quem acessa.</p>
+
+    <h2>Modo demonstração</h2>
+    <p>Quem entra por "Conhecer sem cadastro" ganha uma conta temporária, sem e-mail, com dados de exemplo. Ao sair, você perde o acesso a ela, e essas contas podem ser apagadas do banco de tempos em tempos.</p>
+
+    <h2>Como apagar sua conta</h2>
+    <p>No painel, clique no seu nome (embaixo, no menu) e depois em <strong>"Apagar minha conta"</strong>. Isso apaga, pra sempre, seus lançamentos, contas fixas, saldo, foto e a conta em si. Não dá pra desfazer.</p>
+
+    <h2>Seus direitos</h2>
+    <p>Pela LGPD (a lei brasileira de proteção de dados), você pode ver, corrigir e apagar seus dados. Quase tudo dá pra fazer no próprio app: corrigir um lançamento, mudar o nome, apagar a conta.</p>
+
+    <h2>Sobre este projeto</h2>
+    <p>A Finúcia é um projeto de portfólio, feito pra aprender e mostrar programação. Não é um banco nem uma instituição financeira, e as dicas da Finu não são consultoria financeira profissional. O código é aberto e pode ser visto no <a href="https://github.com/igorbotezine/Finucia" target="_blank" rel="noopener">GitHub</a>.</p>
+
+    <p class="atualizado">Última atualização: 24 de dezembro de 2026.</p>
+  </main>
+
+</body>
+</html>

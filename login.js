@@ -38,6 +38,11 @@ abaCriar.addEventListener("click", () => trocarModo("criar"));
 // Se o endereço terminar com #criar (vem do botão "Criar minha conta" da demonstração), abre a aba Criar conta
 if (window.location.hash === "#criar") trocarModo("criar");
 
+// Se veio de "Apagar minha conta", confirma que deu certo
+if (window.location.hash === "#conta-apagada") {
+  mostrarMensagem("Sua conta e todos os seus dados foram apagados. Valeu por usar a Finúcia!", "sucesso");
+}
+
 // --- 4) Mostrar mensagem na tela ---
 // tipo: "erro" (vermelho-rosado) ou "sucesso" (verde-água)
 function mostrarMensagem(texto, tipo) {
